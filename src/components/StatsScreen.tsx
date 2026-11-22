@@ -6,9 +6,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import type { DailyLogEntry, Item } from '../types';
+import { itemDisplayName } from '../lib/format';
 import { loadDailyLogs, saveDailyLogs } from '../lib/storage';
 import { useTheme, fonts, shapes, type Palette } from '../theme';
 import { WearCalendar } from './stats/WearCalendar';
@@ -150,58 +150,10 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* Editorial Header */}
       <View style={styles.header}>
-        <View style={styles.kickerRow}>
-          <Text style={styles.kicker}>LOOKBOOK CALENDAR & METRICS</Text>
-          <View style={styles.kickerDot} />
-        </View>
-        <Text style={styles.title}>Wardrobe Analytics</Text>
-        <Text style={styles.subtitle}>
-          Track wear frequency, capsule balance, and outfit history
-        </Text>
+        <Text accessibilityRole="header" style={styles.title}>Wear journal</Text>
       </View>
 
-      {/* 4 Hero Metrics Grid */}
-      <View style={styles.metricsGrid}>
-        <View style={styles.metricCard}>
-          <View style={styles.metricHeader}>
-            <Text style={styles.metricLabel}>Total Pieces</Text>
-            <Ionicons name="shirt-outline" size={16} color={c.gold} />
-          </View>
-          <Text style={styles.metricValue}>{totalItems}</Text>
-          <Text style={styles.metricSub}>Archived in closet</Text>
-        </View>
-
-        <View style={styles.metricCard}>
-          <View style={styles.metricHeader}>
-            <Text style={styles.metricLabel}>Favorite Ratio</Text>
-            <Ionicons name="heart-outline" size={16} color={c.error} />
-          </View>
-          <Text style={styles.metricValue}>{favoritePercent}%</Text>
-          <Text style={styles.metricSub}>{favoriteCount} staple pieces</Text>
-        </View>
-
-        <View style={styles.metricCard}>
-          <View style={styles.metricHeader}>
-            <Text style={styles.metricLabel}>Total Wears</Text>
-            <Ionicons name="calendar-outline" size={16} color={c.catTops} />
-          </View>
-          <Text style={styles.metricValue}>{totalWears}</Text>
-          <Text style={styles.metricSub}>Outfit rotations</Text>
-        </View>
-
-        <View style={styles.metricCard}>
-          <View style={styles.metricHeader}>
-            <Text style={styles.metricLabel}>Look Combinations</Text>
-            <Ionicons name="sparkles-outline" size={16} color={c.catDresses} />
-          </View>
-          <Text style={styles.metricValue}>{potentialLooks}</Text>
-          <Text style={styles.metricSub}>Styling capacity</Text>
-        </View>
-      </View>
-
-      {/* Monthly Wear Calendar */}
       <WearCalendar
         viewDate={viewDate}
         selectedDateKey={selectedDateKey}
@@ -215,24 +167,25 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
         onRemoveLog={handleRemoveLog}
       />
 
+      <View style={styles.summary}>
+        <Text accessibilityRole="header" style={styles.summaryTitle}>Wardrobe at a glance</Text>
+        {[
+          { label: 'Pieces', value: totalItems },
+          { label: 'Favorites', value: `${favoriteCount} · ${favoritePercent}%` },
+          { label: 'Wears logged', value: totalWears },
+          { label: 'Possible combinations', value: potentialLooks },
+        ].map(({ label, value }) => (
+          <View key={label} style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>{label}</Text>
+            <Text style={styles.summaryValue}>{value}</Text>
+          </View>
+        ))}
+      </View>
+
       {/* Most Worn Pieces Spotlight (Below Calendar) */}
       {mostWornPieces.length > 0 && (
         <View style={styles.spotlightCard}>
-          <View style={styles.spotlightHeader}>
-            <View>
-              <View style={styles.spotlightKickerRow}>
-                <Text style={styles.spotlightKicker}>ROTATION LEADERBOARD</Text>
-                <View style={styles.spotlightKickerDot} />
-              </View>
-              <Text style={styles.spotlightTitle}>Most Worn Staples</Text>
-              <Text style={styles.spotlightSubtitle}>
-                Your core high-rotation wardrobe foundation
-              </Text>
-            </View>
-            <View style={styles.spotlightIconWrap}>
-              <Ionicons name="flame" size={18} color={c.gold} />
-            </View>
-          </View>
+          <Text accessibilityRole="header" style={styles.summaryTitle}>Most worn</Text>
 
           <ScrollView
             horizontal
@@ -241,7 +194,6 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
           >
             {mostWornPieces.map((piece, index) => (
               <View key={piece.id} style={styles.stapleCard}>
-                {/* Image Pedestal */}
                 <View style={styles.stapleImgWrap}>
                   <View style={styles.rankBadge}>
                     <Text style={styles.rankBadgeText}>#{index + 1}</Text>
@@ -253,14 +205,11 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
                   />
                 </View>
 
-                {/* Info & Wear Frequency */}
                 <Text style={styles.stapleName} numberOfLines={1}>
-                  {piece.name}
+                  {itemDisplayName(piece)}
                 </Text>
-                <Text style={styles.stapleCategory}>{piece.category}</Text>
 
                 <View style={styles.wearBadge}>
-                  <Ionicons name="repeat" size={11} color={c.gold} />
                   <Text style={styles.wearBadgeText}>
                     {piece.effectiveWearCount} {piece.effectiveWearCount === 1 ? 'wear' : 'wears'}
                   </Text>
@@ -297,144 +246,30 @@ function makeStyles(c: Palette) {
       flex: 1,
       backgroundColor: c.surface,
     },
-    scrollContent: {
-      paddingHorizontal: 18,
-      paddingTop: 16,
-      paddingBottom: 110,
-    },
-    header: {
-      marginBottom: 20,
-    },
-    kickerRow: {
+    scrollContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, width: '100%', maxWidth: 680, alignSelf: 'center' },
+    header: { paddingBottom: 10 },
+    title: { fontFamily: fonts.editorial, fontSize: 55, color: c.onSurface, includeFontPadding: false },
+    summary: { marginBottom: 26 },
+    summaryTitle: { fontFamily: fonts.editorial, fontSize: 32, color: c.onSurface, marginBottom: 8 },
+    summaryRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      marginBottom: 4,
-    },
-    kicker: {
-      fontFamily: fonts.bold,
-      fontSize: 11,
-      color: c.gold,
-      letterSpacing: 1.2,
-    },
-    kickerDot: {
-      width: 4,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: c.gold,
-    },
-    title: {
-      fontFamily: fonts.displayBold,
-      fontSize: 26,
-      color: c.onSurface,
-    },
-    subtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-      marginTop: 3,
-    },
-    metricsGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 12,
-      marginBottom: 20,
-    },
-    metricCard: {
-      width: '48%',
-      backgroundColor: c.surfaceContainer,
-      borderRadius: shapes.lg,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-    },
-    metricHeader: {
-      flexDirection: 'row',
       justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 6,
+      gap: 10,
+      minHeight: 43,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
+      paddingVertical: 6,
     },
-    metricLabel: {
-      fontFamily: fonts.medium,
-      fontSize: 12,
-      color: c.onSurfaceVariant,
-    },
-    metricValue: {
-      fontFamily: fonts.displayBold,
-      fontSize: 22,
-      color: c.onSurface,
-    },
-    metricSub: {
-      fontFamily: fonts.regular,
-      fontSize: 11,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
-    },
-    spotlightCard: {
-      backgroundColor: c.surfaceContainer,
-      borderRadius: shapes.xl,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-      marginBottom: 20,
-    },
-    spotlightHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'flex-start',
-      marginBottom: 16,
-    },
-    spotlightKickerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      marginBottom: 4,
-    },
-    spotlightKicker: {
-      fontFamily: fonts.bold,
-      fontSize: 10,
-      letterSpacing: 1.2,
-      color: c.gold,
-    },
-    spotlightKickerDot: {
-      width: 4,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: c.gold,
-    },
-    spotlightTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 18,
-      color: c.onSurface,
-      letterSpacing: -0.3,
-    },
-    spotlightSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 12,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
-    },
-    spotlightIconWrap: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: c.goldContainer,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-    },
+    summaryLabel: { fontFamily: fonts.medium, color: c.onSurfaceVariant, fontSize: 13, flexShrink: 1 },
+    summaryValue: { fontFamily: fonts.semiBold, color: c.onSurface, fontSize: 15, fontVariant: ['tabular-nums'] },
+    spotlightCard: { marginBottom: 24 },
     spotlightScroll: {
       gap: 12,
       paddingVertical: 2,
     },
     stapleCard: {
       width: 128,
-      backgroundColor: c.surfaceVariant,
-      borderRadius: shapes.lg,
-      padding: 8,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
     },
     stapleImgWrap: {
       width: '100%',
@@ -475,13 +310,6 @@ function makeStyles(c: Palette) {
       color: c.onSurface,
       marginTop: 8,
       textAlign: 'center',
-    },
-    stapleCategory: {
-      fontFamily: fonts.regular,
-      fontSize: 10,
-      color: c.onSurfaceVariant,
-      textAlign: 'center',
-      marginTop: 1,
     },
     wearBadge: {
       flexDirection: 'row',

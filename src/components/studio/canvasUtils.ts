@@ -3,14 +3,14 @@ import type { Item, SavedOutfit } from '../../types';
 import type { BackdropOption, CanvasPieceData } from './canvasTypes';
 
 export const BACKDROPS: BackdropOption[] = [
-  { id: 'silk', label: 'Silk Cream', sublabel: 'Neutral Warm Canvas', bgLight: '#FAF7F2', bgDark: '#0E0E12', swatch: '#FAF7F2', icon: 'color-wand-outline' },
-  { id: 'linen', label: 'Warm Linen', sublabel: 'Natural Organic Weave', bgLight: '#EFE6D8', bgDark: '#201D19', swatch: '#EFE6D8', icon: 'color-filter-outline' },
-  { id: 'sage', label: 'French Sage', sublabel: 'Botanical Eucalyptus', bgLight: '#E5EDE7', bgDark: '#13241A', swatch: '#D0E0D4', icon: 'leaf-outline' },
-  { id: 'terracotta', label: 'Tuscan Clay', sublabel: 'Sunbaked Adobe Rust', bgLight: '#F3E4DF', bgDark: '#2B1612', swatch: '#E6CEC6', icon: 'flame-outline' },
-  { id: 'plum', label: 'Mulberry Velvet', sublabel: 'Parisian Haute Mauve', bgLight: '#F1E6F3', bgDark: '#241427', swatch: '#E0CEE4', icon: 'sparkles-outline' },
-  { id: 'azure', label: 'Chambray Sky', sublabel: 'Coastal Frost Azure', bgLight: '#E4EDF5', bgDark: '#13212E', swatch: '#C8DCEE', icon: 'water-outline' },
-  { id: 'noir', label: 'Editorial Noir', sublabel: 'High-Contrast Obsidian', bgLight: '#181716', bgDark: '#070708', swatch: '#181716', icon: 'contrast-outline' },
-  { id: 'grid', label: 'Drafting Grid', sublabel: 'Architectural Crosshairs', bgLight: '#FAF7F2', bgDark: '#0E0E12', swatch: '#D8D2C5', icon: 'grid-outline' },
+  { id: 'silk', label: 'Muslin', bgLight: '#F5EFE4', bgDark: '#211C1B' },
+  { id: 'linen', label: 'Linen', bgLight: '#EFE6D8', bgDark: '#28231F' },
+  { id: 'sage', label: 'Sage', bgLight: '#E5EDE7', bgDark: '#13241A' },
+  { id: 'terracotta', label: 'Clay', bgLight: '#F3E4DF', bgDark: '#2B1612' },
+  { id: 'plum', label: 'Mulberry', bgLight: '#F1E6F3', bgDark: '#241427' },
+  { id: 'azure', label: 'Chambray', bgLight: '#E4EDF5', bgDark: '#13212E' },
+  { id: 'noir', label: 'Charcoal', bgLight: '#181716', bgDark: '#0F0D0C' },
+  { id: 'grid', label: 'Drafting grid', bgLight: '#F5EFE4', bgDark: '#211C1B' },
 ];
 
 let instanceSeq = 0;

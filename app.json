@@ -6,28 +6,11 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0A0A0C"
-    },
     "android": {
       "package": "com.atelier.app",
-      "splash": {
-        "image": "./assets/splash-icon.png",
-        "resizeMode": "contain",
-        "backgroundColor": "#0A0A0C"
-      },
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0A0A0C"
-      }
-    },
-    "ios": {
-      "splash": {
-        "image": "./assets/splash-icon.png",
-        "resizeMode": "contain",
-        "backgroundColor": "#0A0A0C"
+        "backgroundColor": "#852E3B"
       }
     },
     "plugins": [
@@ -36,7 +19,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#0A0A0C"
+          "backgroundColor": "#852E3B"
         }
       ],
       "expo-font",

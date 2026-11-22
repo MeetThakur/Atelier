@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme, fonts, shapes, type Palette } from '../../theme';
+import { useTheme, useThemeMode, fonts, shapes, type Palette } from '../../theme';
 import type { CanvasBackdrop } from './canvasTypes';
 import { BACKDROPS } from './canvasUtils';
 
@@ -27,6 +27,7 @@ export function BackdropSelector({
   onClose,
 }: Props) {
   const c = useTheme();
+  const { isDark } = useThemeMode();
   const styles = makeStyles(c);
 
   return (
@@ -44,12 +45,7 @@ export function BackdropSelector({
         />
         <View style={styles.backdropModalCard}>
           <View style={styles.savedModalHeader}>
-            <View>
-              <Text style={styles.savedModalTitle}>Studio Backdrops</Text>
-              <Text style={styles.backdropModalSubtitle}>
-                Choose canvas lighting & atmosphere
-              </Text>
-            </View>
+            <Text accessibilityRole="header" style={styles.savedModalTitle}>Canvas backdrop</Text>
             <Pressable
               accessibilityLabel="Close backdrop selector"
               accessibilityRole="button"
@@ -66,11 +62,11 @@ export function BackdropSelector({
           >
             {BACKDROPS.map((b) => {
               const isSelected = b.id === selectedBackdrop;
-              const previewBg = c.surface === '#0E0E12' ? b.bgDark : b.bgLight;
+              const previewBg = isDark ? b.bgDark : b.bgLight;
               return (
                 <Pressable
                   key={b.id}
-                  accessibilityLabel={`Backdrop: ${b.label}, ${b.sublabel}`}
+                  accessibilityLabel={b.label}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: isSelected }}
                   onPress={() => {
@@ -84,23 +80,10 @@ export function BackdropSelector({
                     pressed && styles.pressed,
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.backdropOptionPreview,
-                      { backgroundColor: previewBg },
-                      b.id === 'silk' && { borderWidth: 1, borderColor: c.outlineVariant },
-                    ]}
-                  >
-                    <Ionicons
-                      name={b.icon}
-                      size={20}
-                      color={isSelected ? c.gold : c.onSurfaceVariant}
-                    />
+                  <View style={[styles.backdropOptionPreview, { backgroundColor: previewBg }]}>
+                    {b.id === 'grid' && <Ionicons name="grid-outline" size={18} color={c.onSurfaceVariant} />}
                   </View>
-                  <View style={styles.backdropOptionInfo}>
-                    <Text style={styles.backdropOptionName}>{b.label}</Text>
-                    <Text style={styles.backdropOptionSub}>{b.sublabel}</Text>
-                  </View>
+                  <Text style={styles.backdropOptionName}>{b.label}</Text>
                   {isSelected && (
                     <Ionicons name="checkmark-circle" size={22} color={c.gold} />
                   )}
@@ -140,15 +123,10 @@ function makeStyles(c: Palette) {
       borderBottomColor: c.outlineVariant,
     },
     savedModalTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 20,
+      fontFamily: fonts.editorial,
+      fontSize: 36,
+      flexShrink: 1,
       color: c.onSurface,
-    },
-    backdropModalSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
     },
     closeSavedBtn: {
       width: 36,
@@ -178,24 +156,18 @@ function makeStyles(c: Palette) {
     backdropOptionPreview: {
       width: 44,
       height: 44,
-      borderRadius: shapes.sm,
+      borderRadius: 2,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
       alignItems: 'center',
       justifyContent: 'center',
       marginRight: 14,
     },
-    backdropOptionInfo: {
-      flex: 1,
-    },
     backdropOptionName: {
+      flex: 1,
       fontFamily: fonts.semiBold,
       fontSize: 15,
       color: c.onSurface,
-    },
-    backdropOptionSub: {
-      fontFamily: fonts.regular,
-      fontSize: 12,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
     },
     pressed: {
       opacity: 0.85,

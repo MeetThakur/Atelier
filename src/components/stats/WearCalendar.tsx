@@ -10,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme, fonts, shapes, type Palette } from '../../theme';
+import { itemDisplayName } from '../../lib/format';
 import type { DailyLogEntry, Item } from '../../types';
 import type { MonthDayCell } from './statsTypes';
 
@@ -100,10 +101,7 @@ export function WearCalendar({
     <View style={styles.calendarCard}>
       {/* Month Navigator Header */}
       <View style={styles.monthHeaderRow}>
-        <View>
-          <Text style={styles.monthTitle}>{formatMonthHeader(viewDate)}</Text>
-          <Text style={styles.monthSub}>Daily Wear History</Text>
-        </View>
+        <Text accessibilityRole="header" style={styles.monthTitle}>{formatMonthHeader(viewDate)}</Text>
 
         <View style={styles.navControls}>
           <Pressable
@@ -161,6 +159,7 @@ export function WearCalendar({
               key={cell.dateKey}
               accessibilityLabel={`Date: ${cell.dateKey}${hasLog ? ', outfit logged' : ''}`}
               accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
               onPress={() => {
                 void Haptics.selectionAsync();
                 onSelectDate(cell.dateKey);
@@ -197,14 +196,14 @@ export function WearCalendar({
       {/* Selected Day Details Section */}
       <View style={styles.selectedDayBox}>
         <View style={styles.selectedDayHeader}>
-          <View>
+          <View style={styles.selectedDayText}>
             <Text style={styles.selectedDayTitle}>
               {formatPrettyDate(selectedDateKey)}
             </Text>
             <Text style={styles.selectedDaySubtitle}>
               {selectedLoggedPieces.length > 0
-                ? `${selectedLoggedPieces.length} pieces worn`
-                : 'No outfit logged for this day'}
+                ? `${selectedLoggedPieces.length} ${selectedLoggedPieces.length === 1 ? 'piece' : 'pieces'} worn`
+                : items.length > 0 ? 'No outfit logged' : 'Add a piece to start logging outfits'}
             </Text>
           </View>
 
@@ -220,21 +219,23 @@ export function WearCalendar({
               </Pressable>
             )}
 
-            <Pressable
-              accessibilityLabel="Log pieces worn on this day"
-              accessibilityRole="button"
-              onPress={onOpenLogModal}
-              style={({ pressed }) => [styles.logOutfitBtn, pressed && styles.pressed]}
-            >
-              <Ionicons
-                name={selectedLoggedPieces.length > 0 ? 'pencil' : 'add'}
-                size={14}
-                color={c.onPrimary}
-              />
-              <Text style={styles.logOutfitBtnText}>
-                {selectedLoggedPieces.length > 0 ? 'Edit' : 'Log Outfit'}
-              </Text>
-            </Pressable>
+            {items.length > 0 && (
+              <Pressable
+                accessibilityLabel="Log pieces worn on this day"
+                accessibilityRole="button"
+                onPress={onOpenLogModal}
+                style={({ pressed }) => [styles.logOutfitBtn, pressed && styles.pressed]}
+              >
+                <Ionicons
+                  name={selectedLoggedPieces.length > 0 ? 'pencil' : 'add'}
+                  size={14}
+                  color={c.onAccent}
+                />
+                <Text style={styles.logOutfitBtnText}>
+                  {selectedLoggedPieces.length > 0 ? 'Edit' : 'Log outfit'}
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
 
@@ -252,7 +253,7 @@ export function WearCalendar({
                   resizeMode="contain"
                 />
                 <Text style={styles.loggedPieceName} numberOfLines={1}>
-                  {piece.name}
+                  {itemDisplayName(piece)}
                 </Text>
               </View>
             ))}
@@ -266,55 +267,24 @@ export function WearCalendar({
 function makeStyles(c: Palette) {
   return StyleSheet.create({
     calendarCard: {
-      backgroundColor: c.surfaceContainer,
-      borderRadius: shapes.xl,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-      marginBottom: 20,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
+      paddingVertical: 12,
+      marginBottom: 23,
     },
     monthHeaderRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: 14,
+      gap: 8,
+      marginBottom: 12,
     },
-    monthTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 18,
-      color: c.onSurface,
-    },
-    monthSub: {
-      fontFamily: fonts.regular,
-      fontSize: 12,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
-    },
-    navControls: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    todayPill: {
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: shapes.full,
-      backgroundColor: c.surfaceVariant,
-      marginRight: 4,
-    },
-    todayPillText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 11,
-      color: c.onSurface,
-    },
-    arrowBtn: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
-      backgroundColor: c.surfaceVariant,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
+    monthTitle: { fontFamily: fonts.editorial, fontSize: 28, color: c.onSurface, flexShrink: 1 },
+    navControls: { flexDirection: 'row', alignItems: 'center' },
+    todayPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+    todayPillText: { fontFamily: fonts.semiBold, fontSize: 12, color: c.accent },
+    arrowBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
     weekdayRow: {
       flexDirection: 'row',
       justifyContent: 'space-around',
@@ -327,7 +297,7 @@ function makeStyles(c: Palette) {
       fontFamily: fonts.semiBold,
       fontSize: 11,
       color: c.onSurfaceVariant,
-      width: 38,
+      flex: 1,
       textAlign: 'center',
     },
     daysGrid: {
@@ -336,18 +306,18 @@ function makeStyles(c: Palette) {
     },
     padDayCell: {
       width: '14.28%',
-      height: 42,
+      minHeight: 38,
     },
     dayCell: {
       width: '14.28%',
-      height: 42,
+      minHeight: 38,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: shapes.sm,
       position: 'relative',
     },
     dayCellSelected: {
-      backgroundColor: c.primary,
+      backgroundColor: c.accent,
     },
     dayCellToday: {
       borderWidth: 1,
@@ -359,7 +329,7 @@ function makeStyles(c: Palette) {
       color: c.onSurface,
     },
     dayNumTextSelected: {
-      color: c.onPrimary,
+      color: c.onAccent,
       fontFamily: fonts.bold,
     },
     dayNumTextToday: {
@@ -374,7 +344,7 @@ function makeStyles(c: Palette) {
       bottom: 4,
     },
     wearDotSelected: {
-      backgroundColor: c.onPrimary,
+      backgroundColor: c.onAccent,
     },
     selectedDayBox: {
       marginTop: 14,
@@ -387,6 +357,7 @@ function makeStyles(c: Palette) {
       justifyContent: 'space-between',
       alignItems: 'center',
     },
+    selectedDayText: { flex: 1, paddingRight: 6 },
     selectedDayTitle: {
       fontFamily: fonts.semiBold,
       fontSize: 14,
@@ -404,9 +375,9 @@ function makeStyles(c: Palette) {
       gap: 8,
     },
     clearDayBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: 44,
+      height: 44,
+      borderRadius: 2,
       backgroundColor: c.errorContainer,
       alignItems: 'center',
       justifyContent: 'center',
@@ -416,14 +387,14 @@ function makeStyles(c: Palette) {
       alignItems: 'center',
       gap: 5,
       paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: shapes.full,
-      backgroundColor: c.primary,
+      minHeight: 44,
+      borderRadius: 2,
+      backgroundColor: c.accent,
     },
     logOutfitBtnText: {
       fontFamily: fonts.semiBold,
       fontSize: 12,
-      color: c.onPrimary,
+      color: c.onAccent,
     },
     loggedPiecesRow: {
       flexDirection: 'row',

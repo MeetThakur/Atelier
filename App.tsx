@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Animated, FlatList, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import {
-  useFonts,
-  Outfit_400Regular,
-  Outfit_500Medium,
   Outfit_600SemiBold,
   Outfit_700Bold,
   Outfit_800ExtraBold,
 } from '@expo-google-fonts/outfit';
+import { useFonts } from 'expo-font';
+import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
@@ -17,6 +16,8 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
+import { CategoryManager } from './src/components/CategoryManager';
+import { WardrobeCategories } from './src/lib/categories';
 import { Header } from './src/components/Header';
 import { SearchBar } from './src/components/SearchBar';
 import { CategoryChips } from './src/components/CategoryChips';
@@ -24,16 +25,17 @@ import { FilterModal } from './src/components/FilterModal';
 import { ItemCard } from './src/components/ItemCard';
 import { ItemDetailModal } from './src/components/ItemDetailModal';
 import { ItemActionSheet } from './src/components/ItemActionSheet';
-import { EmptyState } from './src/components/EmptyState';
-import { Fab } from './src/components/Fab';
+import { EmptyArchive, EmptyState, type PhotoSource } from './src/components/EmptyState';
 import { AddItemModal } from './src/components/AddItemModal';
 import { OutfitCanvas } from './src/components/OutfitCanvas';
+import type { CanvasBackdrop, CanvasPieceData } from './src/components/studio/canvasTypes';
 import { StatsScreen } from './src/components/StatsScreen';
 import { BottomNavBar } from './src/components/BottomNavBar';
 import { BackupModal } from './src/components/BackupModal';
 import { useCloset } from './src/hooks/useCloset';
-import { greeting } from './src/lib/format';
-import { SEASON_ICONS } from './src/constants';
+import { useMotionEnabled } from './src/hooks/useMotion';
+import { formatSeason } from './src/lib/format';
+import { pickImage, pickImages } from './src/lib/images';
 import type { AppTab, Category, Item, Season, SortMode } from './src/types';
 import { ThemeProvider, useTheme, useThemeMode, fonts, shapes, type Palette } from './src/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -58,16 +60,20 @@ function seededShuffle<T>(arr: T[], seed: number): T[] {
 const SORT_OPTIONS: { id: SortMode; label: string; description: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'newest', label: 'Recently added', description: 'Most recently photographed pieces first', icon: 'time-outline' },
   { id: 'favorites', label: 'Favorites first', description: 'Your favorited wardrobe staples first', icon: 'heart-outline' },
-  { id: 'name', label: 'Alphabetical (A to Z)', description: 'Sorted alphabetically by piece name', icon: 'text-outline' },
-  { id: 'random', label: 'Random Shuffle', description: 'Surprise daily styling rotation', icon: 'shuffle-outline' },
+  { id: 'name', label: 'Name (A–Z)', description: 'Sorted alphabetically by piece name', icon: 'text-outline' },
+  { id: 'random', label: 'Shuffle', description: 'Arrange pieces in a random order', icon: 'shuffle-outline' },
 ];
 
 function AtelierApp() {
   const c = useTheme();
   const { isDark } = useThemeMode();
+  const insets = useSafeAreaInsets();
   const styles = makeStyles(c);
   const {
     items,
+    categories,
+    addCategory,
+    removeCategory,
     loaded,
     saveFailed,
     toggleFavorite,
@@ -76,15 +82,20 @@ function AtelierApp() {
     updateItem,
     logWorn,
     syncDailyLogWears,
-    reloadItems,
+    restoreWardrobe,
   } = useCloset();
 
   const [activeTab, setActiveTab] = useState<AppTab>('archive');
+  const [canvasPieces, setCanvasPieces] = useState<CanvasPieceData[]>([]);
+  const [backdrop, setBackdrop] = useState<CanvasBackdrop>('silk');
   const [category, setCategory] = useState<Category>('All');
   const [season, setSeason] = useState<Season | 'All'>('All');
   const [query, setQuery] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [photoDraft, setPhotoDraft] = useState<string[] | null>(null);
+  const [selectingPhoto, setSelectingPhoto] = useState<PhotoSource | null>(null);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [sortModalOpen, setSortModalOpen] = useState(false);
   const [backupModalOpen, setBackupModalOpen] = useState(false);
@@ -93,16 +104,22 @@ function AtelierApp() {
   const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [randomSeed, setRandomSeed] = useState(0);
 
-  // Smooth 150ms native tab crossfade
-  const tabFadeAnim = useRef(new Animated.Value(1)).current;
+  const [tabFadeAnim] = useState(() => new Animated.Value(1));
+  const motionEnabled = useMotionEnabled();
 
   const handleTabChange = (nextTab: AppTab) => {
     if (nextTab === activeTab) return;
+    if (!motionEnabled) {
+      tabFadeAnim.setValue(1);
+      setActiveTab(nextTab);
+      return;
+    }
     Animated.timing(tabFadeAnim, {
       toValue: 0,
       duration: 65,
       useNativeDriver: true,
-    }).start(() => {
+    }).start(({ finished }) => {
+      if (!finished) return;
       setActiveTab(nextTab);
       Animated.timing(tabFadeAnim, {
         toValue: 1,
@@ -111,23 +128,6 @@ function AtelierApp() {
       }).start();
     });
   };
-
-  const categoryCounts = useMemo(() => {
-    const counts: Record<Category, number> = {
-      All: items.length,
-      Tops: 0,
-      Bottoms: 0,
-      Dresses: 0,
-      Shoes: 0,
-      Accessories: 0,
-    };
-    for (const item of items) {
-      if (counts[item.category] !== undefined) {
-        counts[item.category]++;
-      }
-    }
-    return counts;
-  }, [items]);
 
   const visibleItems = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -141,8 +141,9 @@ function AtelierApp() {
         !q ||
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
-        (item.season || 'All-Season').toLowerCase().includes(q);
-      return inCategory && inSeason && inQuery;
+        (item.season || 'All-Season').toLowerCase().includes(q) ||
+        formatSeason(item.season).toLowerCase().includes(q);
+      return inCategory && inSeason && inQuery && (!favoritesOnly || item.favorite);
     });
 
     if (sortMode === 'favorites') {
@@ -154,23 +155,8 @@ function AtelierApp() {
     }
 
     return list;
-  }, [items, category, season, query, sortMode, randomSeed]);
+  }, [items, category, season, query, sortMode, randomSeed, favoritesOnly]);
 
-  // 2-Column Masonry split for organic staggered flow
-  const { leftColumn, rightColumn } = useMemo(() => {
-    const left: Item[] = [];
-    const right: Item[] = [];
-    visibleItems.forEach((item, index) => {
-      if (index % 2 === 0) {
-        left.push(item);
-      } else {
-        right.push(item);
-      }
-    });
-    return { leftColumn: left, rightColumn: right };
-  }, [visibleItems]);
-
-  // Keep modals updated if favorited state changes
   const currentSelectedItem = useMemo(() => {
     if (!selectedItem) return null;
     return items.find((i) => i.id === selectedItem.id) || selectedItem;
@@ -181,25 +167,56 @@ function AtelierApp() {
     return items.find((i) => i.id === actionSheetItem.id) || actionSheetItem;
   }, [items, actionSheetItem]);
 
+  const handleRemoveItem = (item: Item) => {
+    removeItem(item);
+    if (items.length === 1) {
+      clearAllFilters();
+      setSearchOpen(false);
+    }
+    setCanvasPieces((pieces) => pieces.filter((piece) => piece.item.id !== item.id));
+  };
+
   const clearAllFilters = () => {
     setQuery('');
     setCategory('All');
     setSeason('All');
+    setFavoritesOnly(false);
   };
 
-  const activeFilterCount = season !== 'All' ? 1 : 0;
-  const hasActiveFilters = Boolean(query) || category !== 'All' || activeFilterCount > 0;
+  const hasActiveFilters = Boolean(query.trim()) || category !== 'All' || season !== 'All' || favoritesOnly;
+  const hasFavorites = items.some((item) => item.favorite);
+  const currentSortLabel = SORT_OPTIONS.find((option) => option.id === sortMode)?.label;
 
-  const currentSortLabel =
-    sortMode === 'newest'
-      ? 'Recently added'
-      : sortMode === 'favorites'
-      ? 'Favorites first'
-      : sortMode === 'name'
-      ? 'Alphabetical'
-      : 'Random Shuffle';
+  const handleFirstPhoto = async (source: PhotoSource) => {
+    if (selectingPhoto !== null) return;
+    setSelectingPhoto(source);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      const photos = source === 'camera' ? [await pickImage(true)] : await pickImages(8);
+      const selected = photos.filter((photo): photo is string => photo !== null);
+      if (selected.length > 0) setPhotoDraft(selected);
+    } catch {
+      Alert.alert('Could not open photos', 'Try opening the camera or photo library again.');
+    } finally {
+      setSelectingPhoto(null);
+    }
+  };
 
-  return (
+  const archiveHeader = (
+    <Header
+      totalPieces={loaded ? items.length : null}
+      searchActive={searchOpen}
+      onToggleSearch={() => {
+        if (searchOpen) setQuery('');
+        setSearchOpen(!searchOpen);
+      }}
+      onOpenBackup={() => setBackupModalOpen(true)}
+      onManageCategories={loaded ? () => setCategoriesOpen(true) : undefined}
+      onAdd={items.length > 0 ? () => setPhotoDraft([]) : undefined}
+    />
+  );
+
+  const screens = (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
@@ -214,145 +231,112 @@ function AtelierApp() {
               </View>
             )}
 
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.scrollContent}
-            >
-              <Header
-                greeting={greeting()}
-                totalPieces={loaded ? items.length : null}
-                searchActive={searchOpen}
-                onToggleSearch={() => {
-                  setSearchOpen((open) => {
-                    if (open) setQuery('');
-                    return !open;
-                  });
-                }}
-                onOpenBackup={() => setBackupModalOpen(true)}
-              />
+            {loaded && items.length === 0 ? (
+              <ScrollView contentContainerStyle={[styles.scrollContent, styles.firstRun]} showsVerticalScrollIndicator={false}>
+                {archiveHeader}
+                <EmptyArchive selecting={selectingPhoto} onSelect={handleFirstPhoto} motionEnabled={motionEnabled} />
+              </ScrollView>
+            ) : (
+              <FlatList
+                data={visibleItems}
+                numColumns={2}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.scrollContent}
+                ListHeaderComponent={
+                  <>
+                    {archiveHeader}
 
-              {searchOpen && <SearchBar value={query} onChange={setQuery} />}
+                    {searchOpen && items.length > 0 && <SearchBar value={query} onChange={setQuery} />}
 
-              <CategoryChips
-                value={category}
-                onChange={setCategory}
-                counts={loaded ? categoryCounts : undefined}
-              />
+                    {items.length > 0 && (
+                      <>
+                        <View style={styles.categoryRow}>
+                          <CategoryChips value={category} onChange={setCategory} />
+                        </View>
+                        <View style={styles.archiveTools}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Filter by season. ${season === 'All' ? 'Any season' : formatSeason(season)}`}
+                            onPress={() => setFilterModalOpen(true)}
+                            style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
+                          >
+                            <Ionicons name="options-outline" size={17} color={season === 'All' ? c.onSurface : c.accent} />
+                            <Text style={[styles.toolLabel, season !== 'All' && styles.activeToolLabel]}>
+                              {season === 'All' ? 'Season' : formatSeason(season)}
+                            </Text>
+                          </Pressable>
 
-              {/* Active Sub-Filter Badges (compact) */}
-              {activeFilterCount > 0 && season !== 'All' && (
-                <View style={styles.activeFiltersRow}>
-                  <Pressable
-                    onPress={() => setSeason('All')}
-                    style={styles.activeFilterPill}
-                  >
-                    <Ionicons
-                      name={SEASON_ICONS[season] || 'sparkles-outline'}
-                      size={12}
-                      color={c.gold}
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Show favorites only"
+                            accessibilityState={{ selected: favoritesOnly }}
+                            onPress={() => {
+                              void Haptics.selectionAsync();
+                              setFavoritesOnly((active) => !active);
+                            }}
+                            style={({ pressed }) => [styles.favoriteFilter, favoritesOnly && styles.favoriteFilterActive, pressed && styles.pressed]}
+                          >
+                            <Ionicons name={favoritesOnly ? 'heart' : 'heart-outline'} size={17} color={favoritesOnly ? c.accent : c.onSurface} />
+                            <Text style={[styles.toolLabel, favoritesOnly && styles.activeToolLabel]} numberOfLines={1}>Favorites</Text>
+                          </Pressable>
+
+                          {hasActiveFilters && (
+                            <Pressable accessibilityRole="button" onPress={clearAllFilters} style={styles.tool}>
+                              <Text style={styles.resetLabel}>Reset</Text>
+                            </Pressable>
+                          )}
+
+                          <View style={styles.toolSpacer} />
+
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Sort archive. ${currentSortLabel}`}
+                            onPress={() => setSortModalOpen(true)}
+                            style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
+                          >
+                            <Text style={styles.toolLabel} numberOfLines={1}>{currentSortLabel}</Text>
+                            <Ionicons name="chevron-down" size={13} color={c.onSurfaceVariant} />
+                          </Pressable>
+                        </View>
+                      </>
+                    )}
+                  </>
+                }
+                ListEmptyComponent={
+                  loaded ? <EmptyState onClear={clearAllFilters} noFavorites={favoritesOnly && !hasFavorites} /> : (
+                    <ActivityIndicator accessibilityLabel="Loading archive" color={c.accent} style={styles.loader} />
+                  )
+                }
+                renderItem={({ item, index }) => (
+                  <View style={[styles.gridCell, index % 2 === 0 ? styles.leftCell : styles.rightCell]}>
+                    <ItemCard
+                      item={item}
+                      onPress={() => setSelectedItem(item)}
+                      onOpenMenu={() => setActionSheetItem(item)}
+                      onToggleFavorite={toggleFavorite}
+                      motionEnabled={motionEnabled}
                     />
-                    <Text style={styles.activeFilterText}>Season: {season}</Text>
-                    <Ionicons name="close-circle" size={13} color={c.onPrimaryContainer} />
-                  </Pressable>
-
-                  <Pressable onPress={() => setSeason('All')} style={styles.clearFiltersBtn}>
-                    <Text style={styles.clearFiltersText}>Reset</Text>
-                  </Pressable>
-                </View>
-              )}
-
-              {/* Studio Spotlight Hero Banner */}
-              {!hasActiveFilters && items.length > 0 && (
-                <View style={styles.spotlightHero}>
-                  <View style={styles.spotlightLeft}>
-                    <View style={styles.spotlightTag}>
-                      <Ionicons name="sparkles" size={11} color={c.gold} />
-                      <Text style={styles.spotlightTagText}>STUDIO</Text>
-                    </View>
-                    <Text style={styles.spotlightTitle}>Style Today's Look</Text>
-                    <Text style={styles.spotlightSubtitle}>
-                      Mix and match {items.length} pieces on the styling canvas.
-                    </Text>
                   </View>
-
-                  <Pressable
-                    onPress={() => handleTabChange('canvas')}
-                    style={({ pressed }) => [styles.spotlightActionBtn, pressed && styles.pressed]}
-                  >
-                    <Ionicons name="sparkles" size={13} color={c.onPrimary} />
-                    <Text style={styles.spotlightActionText}>Try Studio</Text>
-                  </Pressable>
-                </View>
-              )}
-
-              {/* Section Header: "Your Archive" + Sort Dropdown */}
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionTitle}>Your Archive</Text>
-
-                <Pressable
-                  onPress={() => {
-                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setSortModalOpen(true);
-                  }}
-                  style={({ pressed }) => [styles.sortDropdownBtn, pressed && styles.pressed]}
-                >
-                  <Text style={styles.sortDropdownText}>{currentSortLabel}</Text>
-                  <Ionicons name="chevron-down" size={13} color={c.onSurfaceVariant} />
-                </Pressable>
-              </View>
-
-              {/* Masonry 2-Column Grid / Empty State */}
-              {visibleItems.length === 0 ? (
-                hasActiveFilters ? (
-                  <EmptyState
-                    title="No pieces found"
-                    message="No pieces match your current filters."
-                    isFilterResult
-                    onAction={clearAllFilters}
-                    actionLabel="Clear all filters"
-                  />
-                ) : (
-                  <EmptyState
-                    title="An empty atelier awaits"
-                    message="Tap below to photograph your first piece."
-                    onAction={() => setModalOpen(true)}
-                    actionLabel="Add piece"
-                  />
-                )
-              ) : (
-                <View style={styles.masonryContainer}>
-                  <View style={styles.masonryCol}>
-                    {leftColumn.map((item) => (
-                      <ItemCard
-                        key={item.id}
-                        item={item}
-                        onPress={() => setSelectedItem(item)}
-                        onOpenMenu={() => setActionSheetItem(item)}
-                        onToggleFavorite={toggleFavorite}
-                      />
-                    ))}
-                  </View>
-
-                  <View style={styles.masonryCol}>
-                    {rightColumn.map((item) => (
-                      <ItemCard
-                        key={item.id}
-                        item={item}
-                        onPress={() => setSelectedItem(item)}
-                        onOpenMenu={() => setActionSheetItem(item)}
-                        onToggleFavorite={toggleFavorite}
-                      />
-                    ))}
-                  </View>
-                </View>
-              )}
-            </ScrollView>
-
-            <Fab onPress={() => setModalOpen(true)} />
+                )}
+              />
+            )}
           </View>
         )}
 
-        {activeTab === 'canvas' && <OutfitCanvas items={items} />}
+        {activeTab === 'canvas' && (
+          <OutfitCanvas
+            items={items}
+            canvasPieces={canvasPieces}
+            motionEnabled={motionEnabled}
+            setCanvasPieces={setCanvasPieces}
+            backdrop={backdrop}
+            onBackdropChange={setBackdrop}
+            onAddToArchive={() => setPhotoDraft([])}
+          />
+        )}
 
         {activeTab === 'stats' && (
           <StatsScreen
@@ -362,13 +346,27 @@ function AtelierApp() {
         )}
       </Animated.View>
 
-      {/* Floating Bottom Nav */}
       <BottomNavBar activeTab={activeTab} onTabChange={handleTabChange} />
 
       <AddItemModal
-        visible={modalOpen}
-        onClose={() => setModalOpen(false)}
+        visible={photoDraft !== null}
+        initialPhotos={photoDraft ?? undefined}
+        onClose={() => setPhotoDraft(null)}
         onAdd={addItem}
+      />
+
+      <CategoryManager
+        visible={categoriesOpen}
+        items={items}
+        onClose={() => setCategoriesOpen(false)}
+        onAdd={addCategory}
+        onRemove={(name, destination) => {
+          removeCategory(name, destination);
+          if (category === name) setCategory('All');
+          setCanvasPieces((pieces) => pieces.map((piece) => piece.item.category === name
+            ? { ...piece, item: { ...piece.item, category: destination } }
+            : piece));
+        }}
       />
 
       <FilterModal
@@ -376,11 +374,9 @@ function AtelierApp() {
         onClose={() => setFilterModalOpen(false)}
         selectedSeason={season}
         onSeasonChange={setSeason}
-        onClearAll={() => setSeason('All')}
         resultCount={visibleItems.length}
       />
 
-      {/* Sort Selection Sheet Modal */}
       <Modal
         visible={sortModalOpen}
         transparent
@@ -389,9 +385,9 @@ function AtelierApp() {
       >
         <View style={styles.modalBackdrop}>
           <Pressable style={styles.modalScrim} onPress={() => setSortModalOpen(false)} />
-          <View style={styles.sortSheet}>
+          <View style={[styles.sortSheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
             <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>Sort Archive</Text>
+            <Text style={styles.sheetTitle}>Sort archive</Text>
 
             <View style={styles.sortOptionsList}>
               {SORT_OPTIONS.map((opt) => {
@@ -444,7 +440,7 @@ function AtelierApp() {
         visible={currentSelectedItem !== null}
         onClose={() => setSelectedItem(null)}
         onToggleFavorite={toggleFavorite}
-        onRemove={removeItem}
+        onRemove={handleRemoveItem}
         onUpdate={updateItem}
         onLogWorn={logWorn}
       />
@@ -454,25 +450,29 @@ function AtelierApp() {
         visible={currentActionSheetItem !== null}
         onClose={() => setActionSheetItem(null)}
         onToggleFavorite={toggleFavorite}
-        onRemove={removeItem}
+        onRemove={handleRemoveItem}
         onOpenDetails={(item: Item) => setSelectedItem(item)}
       />
 
       <BackupModal
         visible={backupModalOpen}
         onClose={() => setBackupModalOpen(false)}
-        onRestoreSuccess={() => {
-          void reloadItems();
+        onRestoreSuccess={(snapshot) => {
+          setCanvasPieces([]);
+          clearAllFilters();
+          restoreWardrobe(snapshot);
         }}
       />
     </SafeAreaView>
   );
+
+  return <WardrobeCategories.Provider value={categories}>{screens}</WardrobeCategories.Provider>;
 }
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
-    Outfit_400Regular,
-    Outfit_500Medium,
+    InstrumentSerif_400Regular,
+    InstrumentSerif_400Regular_Italic,
     Outfit_600SemiBold,
     Outfit_700Bold,
     Outfit_800ExtraBold,
@@ -524,16 +524,21 @@ const makeStyles = (c: Palette) =>
     },
     container: {
       flex: 1,
-      paddingHorizontal: 16,
     },
     scrollContent: {
-      paddingBottom: 110,
+      paddingHorizontal: 20,
+      paddingBottom: 24,
+      width: '100%',
+      maxWidth: 760,
+      alignSelf: 'center',
     },
+    firstRun: { flexGrow: 1, paddingBottom: 0 },
     errorBanner: {
       backgroundColor: c.errorContainer,
       borderRadius: shapes.md,
       padding: 10,
       marginVertical: 6,
+      marginHorizontal: 20,
       borderWidth: 1,
       borderColor: c.error,
     },
@@ -543,140 +548,19 @@ const makeStyles = (c: Palette) =>
       fontSize: 12,
       textAlign: 'center',
     },
-    masonryContainer: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 12,
-    },
-    masonryCol: {
-      flex: 1,
-      gap: 14,
-    },
-    activeFiltersRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingTop: 4,
-      paddingBottom: 4,
-    },
-    activeFilterPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      height: 32,
-      paddingHorizontal: 12,
-      borderRadius: shapes.full,
-      backgroundColor: c.primaryContainer,
-    },
-    activeFilterText: {
-      fontFamily: fonts.bold,
-      color: c.onPrimaryContainer,
-      fontSize: 11.5,
-      includeFontPadding: false,
-      textAlignVertical: 'center',
-    },
-    clearFiltersBtn: {
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-    },
-    clearFiltersText: {
-      fontFamily: fonts.bold,
-      color: c.primary,
-      fontSize: 11.5,
-    },
-    spotlightHero: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: c.surfaceContainerLow,
-      borderRadius: 22,
-      paddingHorizontal: 18,
-      paddingVertical: 16,
-      marginTop: 6,
-      marginBottom: 16,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-      position: 'relative',
-      overflow: 'hidden',
-    },
-    spotlightLeft: {
-      flex: 1,
-      paddingRight: 10,
-    },
-    spotlightTag: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      marginBottom: 4,
-    },
-    spotlightTagText: {
-      fontFamily: fonts.bold,
-      color: c.gold,
-      fontSize: 10,
-      letterSpacing: 1.2,
-    },
-    spotlightTitle: {
-      fontFamily: fonts.displayBold,
-      color: c.onSurface,
-      fontSize: 18,
-      letterSpacing: -0.3,
-      marginBottom: 3,
-    },
-    spotlightSubtitle: {
-      fontFamily: fonts.medium,
-      color: c.onSurfaceVariant,
-      fontSize: 12,
-      lineHeight: 17,
-    },
-    spotlightActionBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: c.primary,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      borderRadius: shapes.full,
-      shadowColor: '#000',
-      shadowOpacity: 0.12,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 2 },
-      elevation: 3,
-    },
-    spotlightActionText: {
-      fontFamily: fonts.bold,
-      color: c.onPrimary,
-      fontSize: 12.5,
-      letterSpacing: -0.1,
-    },
-    sectionHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingTop: 4,
-      paddingBottom: 14,
-      paddingHorizontal: 2,
-    },
-    sectionTitle: {
-      fontFamily: fonts.displayBold,
-      color: c.onSurface,
-      fontSize: 18,
-      letterSpacing: -0.3,
-    },
-    sortDropdownBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      backgroundColor: c.cardBg,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: shapes.full,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-    },
-    sortDropdownText: {
-      fontFamily: fonts.medium,
-      color: c.onSurfaceVariant,
-      fontSize: 12,
-    },
+    categoryRow: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.outline },
+    archiveTools: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 7 },
+    tool: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 6, flexShrink: 1 },
+    favoriteFilter: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 5, minHeight: 44, paddingHorizontal: 7, borderRadius: shapes.lg },
+    favoriteFilterActive: { backgroundColor: c.accentContainer },
+    toolLabel: { fontFamily: fonts.medium, color: c.onSurface, fontSize: 12, flexShrink: 1 },
+    activeToolLabel: { color: c.accent, fontFamily: fonts.semiBold },
+    resetLabel: { color: c.accent, fontFamily: fonts.medium, fontSize: 12 },
+    toolSpacer: { flex: 1 },
+    gridCell: { width: '50%', paddingBottom: 20 },
+    leftCell: { paddingRight: 5 },
+    rightCell: { paddingLeft: 5 },
+    loader: { padding: 36 },
     modalBackdrop: {
       flex: 1,
       justifyContent: 'flex-end',

@@ -16,12 +16,12 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { exportFullBackup, importFullBackup } from '../lib/storage';
 import { useTheme, fonts, shapes, type Palette } from '../theme';
-import type { Item } from '../types';
+import type { Wardrobe } from '../types';
 
 type Props = {
   visible: boolean;
   onClose: () => void;
-  onRestoreSuccess: (items: Item[]) => void;
+  onRestoreSuccess: (wardrobe: Wardrobe) => void;
 };
 
 export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
@@ -77,7 +77,7 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
         'Restore Complete',
         `Successfully restored ${result.items.length} wardrobe pieces and ${result.outfits.length} saved looks.`
       );
-      onRestoreSuccess(result.items);
+      onRestoreSuccess({ items: result.items, categories: result.categories });
       setShowRestoreInput(false);
       setImportJsonText('');
       onClose();

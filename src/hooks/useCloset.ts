@@ -1,26 +1,35 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Item, NewItemDraft } from '../types';
+import type { Item, NewItemDraft, Wardrobe } from '../types';
+import { DEFAULT_CATEGORIES } from '../constants';
 import { deleteStoredImage, storeImage } from '../lib/files';
-import { loadItems, saveItems, loadDailyLogs, saveDailyLogs } from '../lib/storage';
+import { loadWardrobe, saveWardrobe, loadDailyLogs, saveDailyLogs } from '../lib/storage';
 
 export function useCloset() {
-  const [items, setItems] = useState<Item[]>([]);
+  const [wardrobe, setWardrobe] = useState<Wardrobe>({ items: [], categories: [...DEFAULT_CATEGORIES] });
   const [loaded, setLoaded] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [canSave, setCanSave] = useState(false);
+
+  const setItems = useCallback((update: (items: Item[]) => Item[]) => {
+    setWardrobe((current) => ({ ...current, items: update(current.items) }));
+  }, []);
 
   useEffect(() => {
-    loadItems()
-      .then(setItems)
-      .catch(() => {})
+    loadWardrobe()
+      .then((snapshot) => {
+        setWardrobe(snapshot);
+        setCanSave(true);
+      })
+      .catch(() => setSaveFailed(true))
       .finally(() => setLoaded(true));
   }, []);
 
   useEffect(() => {
-    if (!loaded) return;
-    saveItems(items)
+    if (!loaded || !canSave) return;
+    saveWardrobe(wardrobe)
       .then(() => setSaveFailed(false))
       .catch(() => setSaveFailed(true));
-  }, [items, loaded]);
+  }, [wardrobe, loaded, canSave]);
 
   const toggleFavorite = useCallback((id: string) => {
     setItems((current) =>
@@ -28,7 +37,7 @@ export function useCloset() {
         item.id === id ? { ...item, favorite: !item.favorite } : item
       )
     );
-  }, []);
+  }, [setItems]);
 
   const addItem = useCallback(
     async ({ photoUris, name, category, season }: NewItemDraft) => {
@@ -52,7 +61,15 @@ export function useCloset() {
           return item;
         })
       );
-      setItems((current) => [...newItems, ...current]);
+      setWardrobe((current) => ({
+        ...current,
+        items: [
+          ...newItems.map((item) => current.categories.includes(item.category)
+            ? item
+            : { ...item, category: current.categories[0] }),
+          ...current.items,
+        ],
+      }));
     },
     []
   );
@@ -60,7 +77,7 @@ export function useCloset() {
   const removeItem = useCallback((item: Item) => {
     setItems((current) => current.filter((entry) => entry.id !== item.id));
     deleteStoredImage(item.image);
-  }, []);
+  }, [setItems]);
 
   const updateItem = useCallback(
     (id: string, updates: Partial<Omit<Item, 'id' | 'image'>>) => {
@@ -68,7 +85,7 @@ export function useCloset() {
         current.map((item) => (item.id === id ? { ...item, ...updates } : item))
       );
     },
-    []
+    [setItems]
   );
 
   const logWorn = useCallback((id: string) => {
@@ -94,7 +111,7 @@ export function useCloset() {
       logs[today] = existing;
       void saveDailyLogs(logs);
     }).catch(() => {});
-  }, []);
+  }, [setItems]);
 
   const syncDailyLogWears = useCallback(
     (dateKey: string, newPieceIds: string[], prevPieceIds: string[] = []) => {
@@ -126,18 +143,36 @@ export function useCloset() {
         })
       );
     },
-    []
+    [setItems]
   );
 
-  const reloadItems = useCallback(async () => {
-    try {
-      const loadedList = await loadItems();
-      setItems(loadedList);
-    } catch {}
+  const addCategory = useCallback((name: string) => {
+    setWardrobe((current) => {
+      const key = name.toLowerCase();
+      if (!name || key === 'all' || current.categories.some((category) => category.toLowerCase() === key)) return current;
+      return { ...current, categories: [...current.categories, name] };
+    });
+  }, []);
+
+  const removeCategory = useCallback((name: string, destination: string) => {
+    setWardrobe((current) => {
+      if (destination === name || !current.categories.includes(destination) || !current.categories.includes(name)) return current;
+      return {
+        categories: current.categories.filter((category) => category !== name),
+        items: current.items.map((item) => item.category === name ? { ...item, category: destination } : item),
+      };
+    });
+  }, []);
+
+  const restoreWardrobe = useCallback((snapshot: Wardrobe) => {
+    setWardrobe(snapshot);
+    setCanSave(true);
   }, []);
 
   return {
-    items,
+    ...wardrobe,
+    addCategory,
+    removeCategory,
     loaded,
     saveFailed,
     toggleFavorite,
@@ -146,6 +181,6 @@ export function useCloset() {
     updateItem,
     logWorn,
     syncDailyLogWears,
-    reloadItems,
+    restoreWardrobe,
   };
 }

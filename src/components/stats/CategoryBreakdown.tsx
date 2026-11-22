@@ -2,34 +2,22 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, fonts, shapes, type Palette } from '../../theme';
-import { clothingCategories, seasons, SEASON_ICONS } from '../../constants';
-import type { ClothingCategory, Item, Season } from '../../types';
+import { seasons, SEASON_ICONS } from '../../constants';
+import { categoryAppearance, useWardrobeCategories } from '../../lib/categories';
+import type { Item, Season } from '../../types';
 
 type Props = {
   items: Item[];
-};
-
-const CATEGORY_ICONS: Record<ClothingCategory, keyof typeof Ionicons.glyphMap> = {
-  Tops: 'shirt-outline',
-  Bottoms: 'layers-outline',
-  Dresses: 'sparkles-outline',
-  Shoes: 'footsteps-outline',
-  Accessories: 'glasses-outline',
 };
 
 export function CategoryBreakdown({ items }: Props) {
   const c = useTheme();
   const styles = makeStyles(c);
 
+  const clothingCategories = useWardrobeCategories();
   const total = items.length;
 
-  const categoryCounts: Record<ClothingCategory, number> = {
-    Tops: 0,
-    Bottoms: 0,
-    Dresses: 0,
-    Shoes: 0,
-    Accessories: 0,
-  };
+  const categoryCounts = new Map<string, number>();
 
   const seasonCounts: Record<Season, number> = {
     'All-Season': 0,
@@ -40,22 +28,12 @@ export function CategoryBreakdown({ items }: Props) {
   };
 
   for (const item of items) {
-    if (categoryCounts[item.category] !== undefined) {
-      categoryCounts[item.category]++;
-    }
+    categoryCounts.set(item.category, (categoryCounts.get(item.category) ?? 0) + 1);
     const s = item.season || 'All-Season';
     if (seasonCounts[s] !== undefined) {
       seasonCounts[s]++;
     }
   }
-
-  const CATEGORY_COLORS: Record<ClothingCategory, { color: string; bg: string }> = {
-    Tops: { color: c.catTops, bg: c.catTopsBg },
-    Bottoms: { color: c.catBottoms, bg: c.catBottomsBg },
-    Dresses: { color: c.catDresses, bg: c.catDressesBg },
-    Shoes: { color: c.catShoes, bg: c.catShoesBg },
-    Accessories: { color: c.catAccessories, bg: c.catAccessoriesBg },
-  };
 
   const SEASON_COLORS: Record<Season, { color: string; bg: string }> = {
     'All-Season': { color: c.gold, bg: c.goldContainer },
@@ -69,19 +47,19 @@ export function CategoryBreakdown({ items }: Props) {
     <View style={styles.container}>
       {/* Category Breakdown Section */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Category Distribution</Text>
+        <Text style={styles.cardTitle}>Category distribution</Text>
         <Text style={styles.cardSubtitle}>Wardrobe balance across piece types</Text>
 
         <View style={styles.categoryList}>
           {clothingCategories.map((cat) => {
-            const count = categoryCounts[cat];
+            const count = categoryCounts.get(cat) ?? 0;
             const percent = total > 0 ? (count / total) * 100 : 0;
-            const colors = CATEGORY_COLORS[cat];
+            const colors = categoryAppearance(cat, c);
 
             return (
               <View key={cat} style={styles.categoryRow}>
                 <View style={[styles.catIconWrap, { backgroundColor: colors.bg }]}>
-                  <Ionicons name={CATEGORY_ICONS[cat]} size={16} color={colors.color} />
+                  <Ionicons name={colors.icon} size={16} color={colors.color} />
                 </View>
 
                 <View style={styles.catInfoCol}>

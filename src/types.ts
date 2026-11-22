@@ -1,5 +1,5 @@
-export type Category = 'All' | 'Tops' | 'Bottoms' | 'Dresses' | 'Shoes' | 'Accessories';
-export type ClothingCategory = Exclude<Category, 'All'>;
+export type ClothingCategory = string;
+export type Category = string;
 
 export type Season = 'All-Season' | 'Spring' | 'Summer' | 'Fall' | 'Winter';
 
@@ -46,10 +46,16 @@ export type DailyLogEntry = {
   outfitName?: string;
 };
 
+export type Wardrobe = {
+  items: Item[];
+  categories: ClothingCategory[];
+};
+
 export type WardrobeBackup = {
   version: 1;
   exportedAt: string;
   items: Item[];
+  categories?: ClothingCategory[];
   outfits: SavedOutfit[];
   dailyLogs: Record<string, DailyLogEntry>;
 };

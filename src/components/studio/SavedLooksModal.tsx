@@ -49,12 +49,7 @@ export function SavedLooksModal({
         />
         <View style={styles.savedModalCard}>
           <View style={styles.savedModalHeader}>
-            <View>
-              <Text style={styles.savedModalTitle}>Saved Outfits</Text>
-              <Text style={styles.savedModalSubtitle}>
-                {savedOutfits.length} curated styling {savedOutfits.length === 1 ? 'look' : 'looks'}
-              </Text>
-            </View>
+            <Text accessibilityRole="header" style={styles.savedModalTitle}>Saved looks</Text>
             <Pressable
               accessibilityLabel="Close saved outfits modal"
               accessibilityRole="button"
@@ -74,30 +69,31 @@ export function SavedLooksModal({
                 <Ionicons name="bookmark-outline" size={38} color={c.onSurfaceVariant} />
                 <Text style={styles.emptySavedTitle}>No saved looks yet</Text>
                 <Text style={styles.emptySavedText}>
-                  Style an outfit on the canvas and tap Save Look to build your lookbook.
+                  Style an outfit on the canvas and tap Save to add it to your lookbook.
                 </Text>
               </View>
             ) : (
               savedOutfits.map((outfit) => {
-                const validPieces = outfit.pieces.filter(
-                  (p) => resolvePieceImage(p, items) !== null
-                );
+                const images = outfit.pieces.flatMap((piece) => {
+                  const image = resolvePieceImage(piece, items);
+                  return image ? [image] : [];
+                });
                 return (
                   <View key={outfit.id} style={styles.savedOutfitCard}>
                     <View style={styles.savedOutfitInfo}>
                       <Text style={styles.savedOutfitName}>{outfit.name}</Text>
                       <Text style={styles.savedOutfitDate}>
-                        {outfit.createdAt} • {validPieces.length} pieces
+                        {outfit.createdAt} · {images.length} {images.length === 1 ? 'piece' : 'pieces'}
                       </Text>
                       <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
                         style={styles.savedThumbsRow}
                       >
-                        {validPieces.map((p, i) => (
+                        {images.map((image, i) => (
                           <Image
                             key={i}
-                            source={{ uri: p.image }}
+                            source={{ uri: image }}
                             style={styles.savedMiniThumb}
                             resizeMode="contain"
                           />
@@ -109,13 +105,14 @@ export function SavedLooksModal({
                       <Pressable
                         accessibilityLabel={`Load look: ${outfit.name}`}
                         accessibilityRole="button"
+                        disabled={images.length === 0}
                         onPress={() => {
                           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                           onLoadOutfit(outfit);
                         }}
                         style={[
                           styles.loadOutfitBtn,
-                          validPieces.length === 0 && styles.btnDisabled,
+                          images.length === 0 && styles.btnDisabled,
                         ]}
                       >
                         <Text style={styles.loadOutfitBtnText}>Load</Text>
@@ -169,15 +166,9 @@ function makeStyles(c: Palette) {
       borderBottomColor: c.outlineVariant,
     },
     savedModalTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 20,
+      fontFamily: fonts.editorial,
+      fontSize: 36,
       color: c.onSurface,
-    },
-    savedModalSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
     },
     closeSavedBtn: {
       width: 36,

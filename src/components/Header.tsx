@@ -1,153 +1,136 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme, useThemeMode, fonts, type Palette } from '../theme';
+import { useTheme, useThemeMode, fonts, shapes, type Palette } from '../theme';
+import { AtelierMark } from './AtelierMark';
 
 type Props = {
-  greeting?: string;
-  totalPieces?: number | null;
+  totalPieces: number | null;
   searchActive: boolean;
   onToggleSearch: () => void;
-  onOpenBackup?: () => void;
+  onOpenBackup: () => void;
+  onManageCategories?: () => void;
+  onAdd?: () => void;
 };
 
-export function Header({
-  totalPieces,
-  searchActive,
-  onToggleSearch,
-  onOpenBackup,
-}: Props) {
+export function Header({ totalPieces, searchActive, onToggleSearch, onOpenBackup, onManageCategories, onAdd }: Props) {
   const c = useTheme();
   const { isDark, toggleTheme } = useThemeMode();
   const styles = makeStyles(c);
 
-  const handleThemeToggle = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    toggleTheme();
-  };
-
-  const handleSearchToggle = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    onToggleSearch();
-  };
+  const actions = [
+    { icon: searchActive ? 'close' : 'search-outline', label: searchActive ? 'Close search' : 'Search archive', onPress: onToggleSearch },
+    { icon: 'pricetags-outline', label: 'Manage categories', onPress: onManageCategories },
+    { icon: isDark ? 'sunny-outline' : 'moon-outline', label: isDark ? 'Switch to light mode' : 'Switch to dark mode', onPress: toggleTheme },
+    { icon: 'download-outline', label: 'Wardrobe backup', onPress: onOpenBackup },
+  ] as const;
+  const hasPieces = totalPieces !== null && totalPieces > 0;
 
   return (
-    <View style={styles.header}>
-      <View style={styles.leftCol}>
-        <Text style={styles.title}>Atelier</Text>
-        {totalPieces !== null && totalPieces !== undefined && (
-          <Text style={styles.subtitle}>
-            {totalPieces} {totalPieces === 1 ? 'piece' : 'pieces'} curated
-          </Text>
-        )}
+    <View>
+      <View style={styles.masthead}>
+        <View style={styles.brand}>
+          <View style={styles.brandBadge}>
+            <AtelierMark size={22} color={c.onAccent} />
+          </View>
+          <Text style={styles.wordmark}>Atelier</Text>
+        </View>
+        <View style={styles.actions}>
+          {actions.filter((action, index) => action.onPress && (hasPieces || index !== 0)).map(({ icon, label, onPress }) => (
+            <Pressable
+              key={label}
+              accessibilityLabel={label}
+              accessibilityRole="button"
+              onPress={() => {
+                void Haptics.selectionAsync();
+                onPress?.();
+              }}
+              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            >
+              <Ionicons name={icon} size={21} color={c.onSurface} />
+            </Pressable>
+          ))}
+        </View>
       </View>
 
-      <View style={styles.actionsRow}>
-        {onOpenBackup && (
-          <Pressable
-            accessibilityLabel="Open wardrobe backup & sync"
-            accessibilityRole="button"
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              onOpenBackup();
-            }}
-            hitSlop={8}
-            style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
-          >
-            <Ionicons name="cloud-outline" size={18} color={c.onSurface} />
-          </Pressable>
-        )}
-
-        <Pressable
-          accessibilityLabel={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          accessibilityRole="button"
-          onPress={handleThemeToggle}
-          hitSlop={8}
-          style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
-        >
-          <Ionicons
-            name={isDark ? 'sunny-outline' : 'moon-outline'}
-            size={18}
-            color={c.onSurface}
-          />
-        </Pressable>
-
-        <Pressable
-          accessibilityLabel="Search archive"
-          accessibilityRole="button"
-          onPress={handleSearchToggle}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.iconBtn,
-            searchActive && styles.iconBtnActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Ionicons
-            name={searchActive ? 'close' : 'search-outline'}
-            size={18}
-            color={searchActive ? c.onPrimary : c.onSurface}
-          />
-        </Pressable>
-      </View>
+      {hasPieces && (
+        <View style={styles.heading}>
+          <View style={styles.headingCopy}>
+            <Text accessibilityRole="header" style={styles.title}>Archive</Text>
+            <Text style={styles.count}>{totalPieces} {totalPieces === 1 ? 'piece' : 'pieces'}</Text>
+          </View>
+          {onAdd && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onAdd();
+              }}
+              style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+            >
+              <Ionicons name="add" size={17} color={c.onAccent} />
+              <Text style={styles.addLabel}>Add piece</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
     </View>
   );
 }
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    header: {
+    masthead: {
+      minHeight: 56,
       flexDirection: 'row',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingTop: 16,
-      paddingBottom: 14,
-      paddingHorizontal: 2,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
     },
-    leftCol: {
-      flex: 1,
-    },
-    title: {
-      fontFamily: fonts.displayBold,
-      color: c.onSurface,
-      fontSize: 32,
-      letterSpacing: -0.6,
-      includeFontPadding: false,
-    },
-    subtitle: {
-      fontFamily: fonts.medium,
-      color: c.onSurfaceVariant,
-      fontSize: 13,
-      letterSpacing: -0.1,
-      marginTop: 2,
-      includeFontPadding: false,
-    },
-    actionsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
-    iconBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: c.surfaceVariant,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+    brand: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+    brandBadge: {
+      width: 31,
+      height: 31,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: '#000',
-      shadowOpacity: 0.03,
-      shadowRadius: 4,
-      shadowOffset: { width: 0, height: 1 },
-      elevation: 1,
+      backgroundColor: c.accent,
+      borderRadius: shapes.md,
     },
-    iconBtnActive: {
-      backgroundColor: c.primary,
-      borderColor: c.primary,
+    wordmark: {
+      fontFamily: fonts.editorialItalic,
+      fontSize: 29,
+      color: c.accent,
+      includeFontPadding: false,
     },
-    pressed: {
-      opacity: 0.75,
-      transform: [{ scale: 0.94 }],
+    actions: { flexDirection: 'row', alignItems: 'center' },
+    iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    heading: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      paddingTop: 16,
+      paddingBottom: 12,
     },
+    headingCopy: { flexShrink: 1 },
+    title: {
+      fontFamily: fonts.displaySemiBold,
+      fontSize: 32,
+      letterSpacing: -0.7,
+      color: c.onSurface,
+      includeFontPadding: false,
+    },
+    count: { fontFamily: fonts.medium, fontSize: 13, color: c.onSurfaceVariant },
+    addButton: {
+      flexDirection: 'row',
+      gap: 5,
+      minHeight: 44,
+      alignItems: 'center',
+      paddingHorizontal: 13,
+      borderRadius: 2,
+      backgroundColor: c.accent,
+    },
+    addLabel: { fontFamily: fonts.semiBold, fontSize: 13, color: c.onAccent },
+    pressed: { opacity: 0.65 },
   });

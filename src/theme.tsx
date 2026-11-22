@@ -4,6 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { THEME_STORAGE_KEY } from './constants';
 
 export const fonts = {
+  editorial: 'InstrumentSerif_400Regular',
+  editorialItalic: 'InstrumentSerif_400Regular_Italic',
   regular: 'PlusJakartaSans_400Regular',
   medium: 'PlusJakartaSans_500Medium',
   semiBold: 'PlusJakartaSans_600SemiBold',
@@ -18,18 +20,17 @@ export const fonts = {
 export type Fonts = typeof fonts;
 
 export const shapes = {
-  xs: 6,
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 24,
-  xxl: 32,
+  xs: 2,
+  sm: 4,
+  md: 6,
+  lg: 8,
+  xl: 12,
+  xxl: 16,
   full: 9999,
 } as const;
 
 export type Shapes = typeof shapes;
 
-// Haute Editorial Light Palette (Silk Cream + Crisp Gallery Card + Rich Espresso + Champagne Gold)
 export const light = {
   primary: '#171614',
   onPrimary: '#FDFBF7',
@@ -46,22 +47,22 @@ export const light = {
   tertiaryContainer: '#FBECE5',
   onTertiaryContainer: '#5C2D18',
 
-  gold: '#C49B4B',
-  onGold: '#FFFFFF',
-  goldContainer: '#FBF5E6',
+  gold: '#852E3B',
+  onGold: '#FFF9F1',
+  goldContainer: '#F2E2E1',
 
-  accent: '#D4AF37',
-  onAccent: '#171614',
-  accentContainer: '#FDF7E7',
+  accent: '#852E3B',
+  onAccent: '#FFF9F1',
+  accentContainer: '#F2E2E1',
 
   error: '#B83832',
   errorContainer: '#FCEBEA',
   onErrorContainer: '#54120E',
 
-  surface: '#FAF7F2',
+  surface: '#F8F4EB',
   onSurface: '#171614',
   surfaceVariant: '#EDE8E0',
-  onSurfaceVariant: '#7D766C',
+  onSurfaceVariant: '#645C52',
 
   surfaceContainerLowest: '#FFFFFF',
   surfaceContainerLow: '#FFFFFF',
@@ -70,10 +71,10 @@ export const light = {
   surfaceContainerHighest: '#EBE5DA',
 
   cardBg: '#FFFFFF',
-  imageBg: '#F5F2EB',
+  imageBg: '#EEE7DA',
 
-  outline: '#C4BEB4',
-  outlineVariant: '#EAE4D8',
+  outline: '#C5B9AA',
+  outlineVariant: '#DDD3C5',
   scrim: 'rgba(18, 16, 14, 0.48)',
   glass: 'rgba(255, 255, 255, 0.85)',
 
@@ -100,53 +101,52 @@ export const light = {
   seasonWinterBg: '#EDF5FA',
 } as const;
 
-// Haute Editorial Dark Palette (Obsidian Velvet + Elevated Studio Card + Warm Ivory + Pale Gold)
 export const dark = {
   primary: '#F6F3EC',
-  onPrimary: '#0E0E12',
-  primaryContainer: '#26252C',
+  onPrimary: '#181515',
+  primaryContainer: '#302726',
   onPrimaryContainer: '#F6F3EC',
 
   secondary: '#A39C92',
-  onSecondary: '#0E0E12',
-  secondaryContainer: '#201F25',
+  onSecondary: '#181515',
+  secondaryContainer: '#24201E',
   onSecondaryContainer: '#E8E3D8',
 
   tertiary: '#E28C77',
-  onTertiary: '#0E0E12',
+  onTertiary: '#181515',
   tertiaryContainer: '#351F19',
   onTertiaryContainer: '#FBECE5',
 
-  gold: '#D6AE60',
-  onGold: '#0E0E12',
-  goldContainer: '#302615',
+  gold: '#F2A6AC',
+  onGold: '#261618',
+  goldContainer: '#45282D',
 
-  accent: '#E6C594',
-  onAccent: '#0E0E12',
-  accentContainer: '#342918',
+  accent: '#F2A6AC',
+  onAccent: '#261618',
+  accentContainer: '#45282D',
 
   error: '#E87A74',
   errorContainer: '#401412',
   onErrorContainer: '#FCEBEA',
 
-  surface: '#0E0E12',
+  surface: '#181515',
   onSurface: '#F6F3EC',
-  surfaceVariant: '#1B1A21',
-  onSurfaceVariant: '#989288',
+  surfaceVariant: '#211C1B',
+  onSurfaceVariant: '#B5A99F',
 
-  surfaceContainerLowest: '#070709',
-  surfaceContainerLow: '#17161C',
-  surfaceContainer: '#1C1B23',
-  surfaceContainerHigh: '#24232C',
-  surfaceContainerHighest: '#2D2C37',
+  surfaceContainerLowest: '#100D0D',
+  surfaceContainerLow: '#1D1817',
+  surfaceContainer: '#221C1B',
+  surfaceContainerHigh: '#2C2422',
+  surfaceContainerHighest: '#362D2A',
 
-  cardBg: '#18171E',
-  imageBg: '#1F1E26',
+  cardBg: '#241F1D',
+  imageBg: '#272120',
 
-  outline: '#383742',
-  outlineVariant: '#26252F',
+  outline: '#574B46',
+  outlineVariant: '#423733',
   scrim: 'rgba(0, 0, 0, 0.72)',
-  glass: 'rgba(22, 21, 28, 0.85)',
+  glass: 'rgba(29, 24, 23, 0.85)',
 
   // Haute Couture Category Color Tokens (Dark)
   catTops: '#52B788',

@@ -1,3 +1,5 @@
+import type { Item, Season } from '../types';
+
 export const greeting = () => {
   const hour = new Date().getHours();
   if (hour < 12) return 'Good morning';
@@ -23,3 +25,9 @@ export const formatDate = (isoString?: string) => {
     year: 'numeric',
   }).format(date);
 };
+
+export const formatSeason = (season?: Season): string =>
+  !season || season === 'All-Season' ? 'Year-round' : season;
+
+export const itemDisplayName = (item: Pick<Item, 'name' | 'category'>): string =>
+  item.name && item.name !== 'Piece' ? item.name : item.category;

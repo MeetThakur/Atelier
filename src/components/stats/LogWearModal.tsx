@@ -11,7 +11,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme, fonts, shapes, type Palette } from '../../theme';
-import { categories } from '../../constants';
+import { itemDisplayName } from '../../lib/format';
+import { CategoryChips } from '../CategoryChips';
 import type { Category, Item } from '../../types';
 
 type Props = {
@@ -87,7 +88,7 @@ export function LogWearModal({
           {/* Header */}
           <View style={styles.modalHeader}>
             <View>
-              <Text style={styles.modalTitle}>Log Worn Outfit</Text>
+              <Text accessibilityRole="header" style={styles.modalTitle}>Log outfit</Text>
               <Text style={styles.modalSubtitle}>{formatPrettyDate(selectedDateKey)}</Text>
             </View>
             <Pressable
@@ -101,33 +102,9 @@ export function LogWearModal({
             </Pressable>
           </View>
 
-          {/* Category Filter Pills */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.catRow}
-          >
-            {categories.map((cat) => {
-              const isSelected = modalCategory === cat;
-              return (
-                <Pressable
-                  key={cat}
-                  accessibilityLabel={`Filter by ${cat}`}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: isSelected }}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    setModalCategory(cat);
-                  }}
-                  style={[styles.catChip, isSelected && styles.catChipActive]}
-                >
-                  <Text style={[styles.catChipText, isSelected && styles.catChipTextActive]}>
-                    {cat}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <View style={styles.categories}>
+            <CategoryChips value={modalCategory} onChange={setModalCategory} />
+          </View>
 
           {/* Pieces Grid */}
           <ScrollView
@@ -145,7 +122,7 @@ export function LogWearModal({
                 return (
                   <Pressable
                     key={item.id}
-                    accessibilityLabel={`${item.name}${isSelected ? ', selected' : ''}`}
+                    accessibilityLabel={`${itemDisplayName(item)}${isSelected ? ', selected' : ''}`}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: isSelected }}
                     onPress={() => handleTogglePiece(item.id)}
@@ -161,11 +138,11 @@ export function LogWearModal({
                       resizeMode="contain"
                     />
                     <Text style={styles.pieceName} numberOfLines={1}>
-                      {item.name}
+                      {itemDisplayName(item)}
                     </Text>
                     {isSelected && (
                       <View style={styles.checkedBadge}>
-                        <Ionicons name="checkmark" size={12} color={c.onPrimary} />
+                        <Ionicons name="checkmark" size={12} color={c.onAccent} />
                       </View>
                     )}
                   </Pressable>
@@ -207,7 +184,7 @@ export function LogWearModal({
                 onPress={handleSave}
                 style={[styles.actionBtn, styles.saveBtn]}
               >
-                <Text style={styles.saveBtnText}>Save Look</Text>
+                <Text style={styles.saveBtnText}>Save log</Text>
               </Pressable>
             </View>
           </View>
@@ -240,8 +217,8 @@ function makeStyles(c: Palette) {
       marginBottom: 16,
     },
     modalTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 20,
+      fontFamily: fonts.editorial,
+      fontSize: 36,
       color: c.onSurface,
     },
     modalSubtitle: {
@@ -258,28 +235,7 @@ function makeStyles(c: Palette) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    catRow: {
-      gap: 8,
-      paddingBottom: 14,
-    },
-    catChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 6,
-      borderRadius: shapes.full,
-      backgroundColor: c.surfaceVariant,
-    },
-    catChipActive: {
-      backgroundColor: c.primary,
-    },
-    catChipText: {
-      fontFamily: fonts.medium,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-    },
-    catChipTextActive: {
-      color: c.onPrimary,
-      fontFamily: fonts.semiBold,
-    },
+    categories: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.outline, marginBottom: 10 },
     piecesList: {
       maxHeight: 320,
     },
@@ -334,7 +290,7 @@ function makeStyles(c: Palette) {
       width: 20,
       height: 20,
       borderRadius: 10,
-      backgroundColor: c.primary,
+      backgroundColor: c.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -378,12 +334,12 @@ function makeStyles(c: Palette) {
       color: c.onSurface,
     },
     saveBtn: {
-      backgroundColor: c.primary,
+      backgroundColor: c.accent,
     },
     saveBtnText: {
       fontFamily: fonts.semiBold,
       fontSize: 13,
-      color: c.onPrimary,
+      color: c.onAccent,
     },
     pressed: {
       opacity: 0.85,

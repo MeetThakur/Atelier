@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 fs.mkdirSync(outDir, { recursive: true });
 
-const CREAM = [247, 244, 238];
-const TERRA = [184, 108, 94];
+const INK = [133, 46, 59];
+const PAPER = [255, 249, 241];
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -30,16 +30,16 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
-function encodePNG(size, rgba) {
-  const raw = Buffer.alloc((size * 4 + 1) * size);
+function encodePNG(size, pixels, channels) {
+  const stride = size * channels;
+  const raw = Buffer.alloc((stride + 1) * size);
   for (let y = 0; y < size; y++) {
-    raw[y * (size * 4 + 1)] = 0;
-    rgba.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
+    pixels.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
   }
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  ihdr[8] = 8; ihdr[9] = channels === 4 ? 6 : 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk('IHDR', ihdr),
@@ -48,37 +48,76 @@ function encodePNG(size, rgba) {
   ]);
 }
 
-function heartInside(x, y) {
-  const a = x * x + y * y - 1;
-  return a * a * a - x * x * y * y * y <= 0;
+function curve(start, controlA, controlB, end) {
+  return Array.from({ length: 13 }, (_, index) => {
+    const t = index / 12;
+    const u = 1 - t;
+    return start.map((coordinate, axis) =>
+      u ** 3 * coordinate + 3 * u ** 2 * t * controlA[axis] +
+      3 * u * t ** 2 * controlB[axis] + t ** 3 * end[axis]
+    );
+  });
 }
 
-function drawHeart(size, { background, heartScale }) {
-  const rgba = Buffer.alloc(size * size * 4);
-  const S = 3;
+const hook = [
+  ...curve([0.421, 0.278], [0.421, 0.187], [0.563, 0.182], [0.574, 0.267]),
+  ...curve([0.574, 0.267], [0.584, 0.331], [0.500, 0.331], [0.500, 0.390]).slice(1),
+];
+
+const paths = [
+  hook,
+  [[0.221, 0.737], [0.500, 0.390], [0.779, 0.737]],
+  [[0.336, 0.594], [0.664, 0.594]],
+];
+
+const segments = paths.flatMap((points) => points.slice(1).map(([x, y], index) => {
+  const [startX, startY] = points[index];
+  const dx = x - startX;
+  const dy = y - startY;
+  return { startX, startY, dx, dy, lengthSquared: dx * dx + dy * dy };
+}));
+
+function distanceSquared(x, y, segment) {
+  const { startX, startY, dx, dy, lengthSquared } = segment;
+  const offsetX = x - startX;
+  const offsetY = y - startY;
+  const projection = Math.max(0, Math.min(1, (offsetX * dx + offsetY * dy) / lengthSquared));
+  return (offsetX - projection * dx) ** 2 + (offsetY - projection * dy) ** 2;
+}
+
+function drawMark(size, { background, scale }, channels) {
+  const pixels = Buffer.alloc(size * size * channels);
   for (let py = 0; py < size; py++) {
+    const y = ((py + 0.5) / size - 0.5) / scale + 0.475;
     for (let px = 0; px < size; px++) {
-      let hit = 0;
-      for (let sy = 0; sy < S; sy++) {
-        for (let sx = 0; sx < S; sx++) {
-          const x = ((px + (sx + 0.5) / S) / size * 2 - 1) / heartScale;
-          const y = -( (py + (sy + 0.5) / S) / size * 2 - 1 ) / heartScale + 0.08;
-          if (heartInside(x, y)) hit++;
+      const x = ((px + 0.5) / size - 0.5) / scale + 0.5;
+      let coverage = 0;
+      if (x > 0.19 && x < 0.81 && y > 0.17 && y < 0.77) {
+        let nearest = Infinity;
+        for (const segment of segments) {
+          nearest = Math.min(nearest, distanceSquared(x, y, segment));
         }
+        coverage = Math.max(0, Math.min(1, (0.022 - Math.sqrt(nearest)) * size * scale + 0.5));
       }
-      const cov = hit / (S * S);
-      const i = (py * size + px) * 4;
-      const rgb = background
-        ? background.map((b, ch) => Math.round(b * (1 - cov) + TERRA[ch] * cov))
-        : TERRA;
-      rgba[i] = rgb[0]; rgba[i + 1] = rgb[1]; rgba[i + 2] = rgb[2];
-      rgba[i + 3] = background ? 255 : Math.round(cov * 255);
+      const offset = (py * size + px) * channels;
+      for (let channel = 0; channel < PAPER.length; channel++) {
+        pixels[offset + channel] = background
+          ? Math.round(background[channel] * (1 - coverage) + PAPER[channel] * coverage)
+          : PAPER[channel];
+      }
+      if (!background) pixels[offset + 3] = Math.round(coverage * 255);
     }
   }
-  return rgba;
+  return pixels;
 }
 
-fs.writeFileSync(path.join(outDir, 'icon.png'), encodePNG(1024, drawHeart(1024, { background: CREAM, heartScale: 0.62 })));
-fs.writeFileSync(path.join(outDir, 'adaptive-icon.png'), encodePNG(1024, drawHeart(1024, { background: CREAM, heartScale: 0.44 })));
-fs.writeFileSync(path.join(outDir, 'splash-icon.png'), encodePNG(512, drawHeart(512, { background: null, heartScale: 0.42 })));
+function writeMark(name, size, options) {
+  const channels = options.background ? 3 : 4;
+  fs.writeFileSync(path.join(outDir, name), encodePNG(size, drawMark(size, options, channels), channels));
+}
+
+writeMark('icon.png', 1024, { background: INK, scale: 1.07 });
+writeMark('adaptive-icon.png', 1024, { background: null, scale: 0.88 });
+writeMark('splash-icon.png', 512, { background: null, scale: 1.12 });
+writeMark('atelier-mark.png', 256, { background: null, scale: 1.49 });
 console.log('assets written to', outDir);

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useTheme, fonts, type Palette } from '../theme';
 
 type Props = {
   value: string;
@@ -18,7 +18,8 @@ export function SearchBar({ value, onChange }: Props) {
         autoFocus
         value={value}
         onChangeText={onChange}
-        placeholder="Search pieces, categories, seasons…"
+        accessibilityLabel="Search wardrobe pieces"
+        placeholder="Name, category or season"
         placeholderTextColor={c.onSurfaceVariant}
         style={styles.input}
         returnKeyType="search"
@@ -26,6 +27,8 @@ export function SearchBar({ value, onChange }: Props) {
       />
       {!!value && (
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Clear search"
           onPress={() => onChange('')}
           hitSlop={10}
           style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}
@@ -43,13 +46,13 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: c.surfaceContainerLow,
-      borderRadius: shapes.full,
+      borderRadius: 2,
       height: 48,
       paddingHorizontal: 16,
       gap: 10,
-      marginTop: 8,
+      marginBottom: 8,
       borderWidth: 1,
-      borderColor: c.outlineVariant,
+      borderColor: c.outline,
     },
     icon: {
       marginTop: 1,

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { formatSeason, itemDisplayName } from '../lib/format';
 import type { Item } from '../types';
 import { useTheme, fonts, shapes, type Palette } from '../theme';
 
@@ -100,16 +101,8 @@ export function ItemActionSheet({
           <View style={styles.previewRow}>
             <Image source={{ uri: item.image }} style={styles.thumb} resizeMode="contain" />
             <View style={styles.previewInfo}>
-              {hasCustomName && (
-                <Text style={styles.pieceName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-              )}
-              {item.season && item.season !== 'All-Season' && (
-                <View style={styles.badgeRow}>
-                  <Text style={styles.pieceSeason}>{item.season}</Text>
-                </View>
-              )}
+              <Text style={styles.pieceName} numberOfLines={1}>{itemDisplayName(item)}</Text>
+              <Text style={styles.pieceSeason}>{formatSeason(item.season)}</Text>
             </View>
           </View>
 
@@ -118,17 +111,19 @@ export function ItemActionSheet({
           {/* Action Menu Rows */}
           <View style={styles.actionsList}>
             <Pressable
+              accessibilityRole="button"
               onPress={handleDetails}
               style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
             >
               <View style={styles.iconCircle}>
                 <Ionicons name="expand-outline" size={18} color={c.onSurface} />
               </View>
-              <Text style={styles.actionLabel}>View Full Details</Text>
+              <Text style={styles.actionLabel}>View details</Text>
               <Ionicons name="chevron-forward" size={16} color={c.onSurfaceVariant} />
             </Pressable>
 
             <Pressable
+              accessibilityRole="button"
               onPress={handleFavorite}
               style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
             >
@@ -136,20 +131,16 @@ export function ItemActionSheet({
                 <Ionicons
                   name={item.favorite ? 'heart' : 'heart-outline'}
                   size={18}
-                  color={item.favorite ? '#E0534C' : c.onSurface}
+                  color={item.favorite ? c.accent : c.onSurface}
                 />
               </View>
               <Text style={styles.actionLabel}>
-                {item.favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+                {item.favorite ? 'Remove from favorites' : 'Add to favorites'}
               </Text>
-              {item.favorite && (
-                <View style={styles.activeTag}>
-                  <Text style={styles.activeTagText}>Active</Text>
-                </View>
-              )}
             </Pressable>
 
             <Pressable
+              accessibilityRole="button"
               onPress={handleDelete}
               style={({ pressed }) => [
                 styles.actionRow,
@@ -160,7 +151,7 @@ export function ItemActionSheet({
               <View style={[styles.iconCircle, styles.deleteIconCircle]}>
                 <Ionicons name="trash-outline" size={18} color={c.error} />
               </View>
-              <Text style={[styles.actionLabel, styles.deleteLabel]}>Delete Piece</Text>
+              <Text style={[styles.actionLabel, styles.deleteLabel]}>Delete piece</Text>
             </Pressable>
           </View>
         </View>
@@ -224,11 +215,6 @@ const makeStyles = (c: Palette) =>
       letterSpacing: 0.1,
       marginBottom: 3,
     },
-    badgeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
     pieceSeason: {
       fontFamily: fonts.medium,
       color: c.onSurfaceVariant,
@@ -266,17 +252,6 @@ const makeStyles = (c: Palette) =>
       fontFamily: fonts.semiBold,
       color: c.onSurface,
       fontSize: 14.5,
-    },
-    activeTag: {
-      backgroundColor: c.primaryContainer,
-      paddingHorizontal: 8,
-      paddingVertical: 2.5,
-      borderRadius: shapes.full,
-    },
-    activeTagText: {
-      fontFamily: fonts.bold,
-      color: c.onPrimaryContainer,
-      fontSize: 10.5,
     },
     deleteActionRow: {
       marginTop: 2,

@@ -13,8 +13,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { categoryAppearance, useWardrobeCategories } from '../lib/categories';
 import type { ClothingCategory, Item, Season } from '../types';
-import { SEASON_ICONS, clothingCategories, seasons } from '../constants';
+import { SEASON_ICONS, seasons } from '../constants';
 import { useTheme, fonts, shapes, type Palette } from '../theme';
 
 type Props = {
@@ -43,9 +44,10 @@ function ItemDetailSheet({
   const c = useTheme();
   const styles = makeStyles(c);
 
+  const clothingCategories = useWardrobeCategories();
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(item?.name || '');
-  const [editCategory, setEditCategory] = useState<ClothingCategory>(item?.category || 'Tops');
+  const [editCategory, setEditCategory] = useState<ClothingCategory>(item?.category || clothingCategories[0]);
   const [editSeason, setEditSeason] = useState<Season>(item?.season || 'All-Season');
 
   if (!item) return null;
@@ -66,6 +68,7 @@ function ItemDetailSheet({
     item.name.startsWith('Accessories ');
 
   const hasCustomName = !isGenericName;
+  const categoryStyle = categoryAppearance(item.category, c);
   const wearCount = item.wearCount || 0;
 
   const handleFavoritePress = () => {
@@ -265,13 +268,7 @@ function ItemDetailSheet({
                       style={[
                         styles.categoryBadge,
                         {
-                          backgroundColor: {
-                            Tops: c.catTopsBg,
-                            Bottoms: c.catBottomsBg,
-                            Dresses: c.catDressesBg,
-                            Shoes: c.catShoesBg,
-                            Accessories: c.catAccessoriesBg,
-                          }[item.category],
+                          backgroundColor: categoryStyle.bg,
                         },
                       ]}
                     >
@@ -279,13 +276,7 @@ function ItemDetailSheet({
                         style={[
                           styles.categoryBadgeText,
                           {
-                            color: {
-                              Tops: c.catTops,
-                              Bottoms: c.catBottoms,
-                              Dresses: c.catDresses,
-                              Shoes: c.catShoes,
-                              Accessories: c.catAccessories,
-                            }[item.category],
+                            color: categoryStyle.color,
                           },
                         ]}
                       >

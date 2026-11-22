@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Alert,
-  Dimensions,
   Image,
   Modal,
   PanResponder,
@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   View,
+  type DimensionValue,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -18,7 +19,8 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import type { Item, SavedOutfit } from '../types';
 import { loadOutfits, saveOutfits } from '../lib/storage';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useEntranceMotion } from '../hooks/useMotion';
+import { useTheme, useThemeMode, fonts, shapes, type Palette } from '../theme';
 import type { CanvasBackdrop, CanvasPieceData } from './studio/canvasTypes';
 import {
   BACKDROPS,
@@ -26,13 +28,14 @@ import {
   generateSmartOutfit,
   nextInstanceId,
   randomRange,
+  resolvePieceImage,
 } from './studio/canvasUtils';
 import { DraggablePiece } from './studio/DraggablePiece';
 import { BackdropSelector } from './studio/BackdropSelector';
 import { SavedLooksModal } from './studio/SavedLooksModal';
 import { PieceDrawer } from './studio/PieceDrawer';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const gridLines: DimensionValue[] = ['12.5%', '25%', '37.5%', '50%', '62.5%', '75%', '87.5%'];
 
 function useConst<T>(factory: () => T): T {
   const [value] = useState(factory);
@@ -41,27 +44,39 @@ function useConst<T>(factory: () => T): T {
 
 type Props = {
   items: Item[];
+  canvasPieces: CanvasPieceData[];
+  motionEnabled: boolean;
+  setCanvasPieces: Dispatch<SetStateAction<CanvasPieceData[]>>;
+  backdrop: CanvasBackdrop;
+  onBackdropChange: (backdrop: CanvasBackdrop) => void;
+  onAddToArchive: () => void;
 };
 
-export function OutfitCanvas({ items }: Props) {
+type CanvasUndo =
+  | { kind: 'remove'; piece: CanvasPieceData }
+  | { kind: 'shuffle' | 'clear'; pieces: CanvasPieceData[]; selectedId: string | null };
+
+const UNDO_TEXT = { remove: 'Piece removed', shuffle: 'Look shuffled', clear: 'Canvas cleared' };
+
+export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPieces, backdrop, onBackdropChange, onAddToArchive }: Props) {
   const c = useTheme();
+  const { isDark } = useThemeMode();
   const styles = makeStyles(c);
 
-  const [canvasPieces, setCanvasPieces] = useState<CanvasPieceData[]>([]);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
   const [savedOutfits, setSavedOutfits] = useState<SavedOutfit[]>([]);
   const [showSavedModal, setShowSavedModal] = useState(false);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [showBackdropModal, setShowBackdropModal] = useState(false);
   const [outfitName, setOutfitName] = useState('');
-  const [lastRemovedPiece, setLastRemovedPiece] = useState<CanvasPieceData | null>(null);
-  const [backdrop, setBackdrop] = useState<CanvasBackdrop>('silk');
+  const [undo, setUndo] = useState<CanvasUndo | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [exportedImageUri, setExportedImageUri] = useState<string | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
 
   const canvasRef = useRef<View>(null);
-  const nextZIndex = useRef(10);
+  const boardSize = useRef({ width: 0, height: 0 });
+  const nextZIndex = useRef(Math.max(10, ...canvasPieces.map((piece) => piece.zIndex)));
   const undoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Global 2-finger pinch tracker for the entire canvas board
@@ -75,19 +90,30 @@ export function OutfitCanvas({ items }: Props) {
       .catch(() => {});
   }, []);
 
+  useEffect(() => () => {
+    if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
+  }, []);
+
+  const discardBoardUndo = useCallback(() => {
+    setUndo((pending) => pending?.kind === 'remove' ? pending : null);
+  }, []);
+
   const handleUpdatePosition = (instanceId: string, x: number, y: number) => {
+    discardBoardUndo();
     setCanvasPieces((prev) =>
       prev.map((p) => (p.instanceId === instanceId ? { ...p, x, y } : p))
     );
   };
 
   const handleUpdateScale = useCallback((instanceId: string, scale: number) => {
+    discardBoardUndo();
     setCanvasPieces((prev) =>
       prev.map((p) => (p.instanceId === instanceId ? { ...p, scale } : p))
     );
-  }, []);
+  }, [discardBoardUndo, setCanvasPieces]);
 
   const handleBringToFront = (instanceId: string) => {
+    discardBoardUndo();
     const newZ = ++nextZIndex.current;
     setCanvasPieces((prev) =>
       prev.map((p) => (p.instanceId === instanceId ? { ...p, zIndex: newZ } : p))
@@ -95,6 +121,7 @@ export function OutfitCanvas({ items }: Props) {
   };
 
   const handleSendToBack = (instanceId: string) => {
+    discardBoardUndo();
     const minZ = Math.min(...canvasPieces.map((p) => p.zIndex), 1);
     const newZ = Math.max(0, minZ - 1);
     setCanvasPieces((prev) =>
@@ -102,34 +129,40 @@ export function OutfitCanvas({ items }: Props) {
     );
   };
 
-  const handleRemovePiece = (instanceId: string) => {
-    const pieceToRemove = canvasPieces.find((p) => p.instanceId === instanceId);
-    if (pieceToRemove) {
-      setLastRemovedPiece(pieceToRemove);
-      if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
-      undoTimeoutRef.current = setTimeout(() => {
-        setLastRemovedPiece(null);
-      }, 5000);
-    }
-    setCanvasPieces((prev) => prev.filter((p) => p.instanceId !== instanceId));
-    if (selectedInstanceId === instanceId) {
-      setSelectedInstanceId(null);
-    }
+  const offerUndo = (action: CanvasUndo) => {
+    if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
+    setUndo(action);
+    undoTimeoutRef.current = action.kind === 'remove'
+      ? setTimeout(() => setUndo(null), 5000)
+      : null;
   };
 
-  const handleUndoRemove = () => {
-    if (!lastRemovedPiece) return;
+  const handleRemovePiece = (instanceId: string) => {
+    const piece = canvasPieces.find((candidate) => candidate.instanceId === instanceId);
+    if (!piece) return;
+    offerUndo({ kind: 'remove', piece });
+    setCanvasPieces((prev) => prev.filter((candidate) => candidate.instanceId !== instanceId));
+    if (selectedInstanceId === instanceId) setSelectedInstanceId(null);
+  };
+
+  const handleUndo = () => {
+    if (!undo) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setCanvasPieces((prev) => [...prev, lastRemovedPiece]);
-    setSelectedInstanceId(lastRemovedPiece.instanceId);
-    setLastRemovedPiece(null);
+    if (undo.kind === 'remove') {
+      setCanvasPieces((prev) => [...prev, undo.piece]);
+      setSelectedInstanceId(undo.piece.instanceId);
+    } else {
+      setCanvasPieces(undo.pieces);
+      setSelectedInstanceId(undo.selectedId);
+    }
+    setUndo(null);
     if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
   };
 
   const handleAddPiece = (item: Item) => {
+    discardBoardUndo();
     const newZ = ++nextZIndex.current;
-    const canvasWidth = SCREEN_WIDTH;
-    const canvasHeight = 380;
+    const { width: canvasWidth, height: canvasHeight } = boardSize.current;
     const randomX = Math.max(20, Math.min(canvasWidth - 165, canvasWidth / 2 - 70 + randomRange(-40, 40)));
     const randomY = Math.max(20, Math.min(canvasHeight - 200, canvasHeight / 2 - 90 + randomRange(-40, 40)));
 
@@ -149,10 +182,12 @@ export function OutfitCanvas({ items }: Props) {
   const handleShuffle = () => {
     if (items.length === 0) return;
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const newPieces = generateSmartOutfit(items, SCREEN_WIDTH, 380);
+    const { width, height } = boardSize.current;
+    const newPieces = generateSmartOutfit(items, width, height);
+    offerUndo({ kind: 'shuffle', pieces: canvasPieces, selectedId: selectedInstanceId });
     setCanvasPieces(newPieces);
     setSelectedInstanceId(null);
-    nextZIndex.current = newPieces.length + 5;
+    nextZIndex.current = Math.max(nextZIndex.current, newPieces.length + 5);
   };
 
   const handleClear = () => {
@@ -167,6 +202,7 @@ export function OutfitCanvas({ items }: Props) {
           style: 'destructive',
           onPress: () => {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+            offerUndo({ kind: 'clear', pieces: canvasPieces, selectedId: selectedInstanceId });
             setCanvasPieces([]);
             setSelectedInstanceId(null);
           },
@@ -202,27 +238,28 @@ export function OutfitCanvas({ items }: Props) {
   };
 
   const handleLoadOutfit = (outfit: SavedOutfit) => {
-    const loadedPieces: CanvasPieceData[] = outfit.pieces.map((p, idx) => {
-      const liveItem = items.find((i) => i.id === p.itemId) || {
-        id: p.itemId,
-        name: p.name,
-        category: p.category,
-        image: p.image,
-      };
-      return {
-        instanceId: nextInstanceId('loaded'),
-        item: liveItem,
-        scale: p.scale || 1,
-        zIndex: idx + 1,
-        x: p.x || 50,
-        y: p.y || 50,
-      };
-    });
+    const loadedPieces = outfit.pieces.flatMap<CanvasPieceData>((piece, index) => {
+      const image = resolvePieceImage(piece, items);
+      if (!image) return [];
 
+      const liveItem = items.find((item) => item.id === piece.itemId);
+      return [{
+        instanceId: nextInstanceId('loaded'),
+        item: { id: piece.itemId, name: piece.name, category: piece.category, ...liveItem, image },
+        scale: piece.scale ?? 1,
+        zIndex: index + 1,
+        x: piece.x ?? 50,
+        y: piece.y ?? 50,
+      }];
+    });
+    if (loadedPieces.length === 0) return;
+
+    if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
+    setUndo(null);
     setCanvasPieces(loadedPieces);
     setSelectedInstanceId(null);
     setShowSavedModal(false);
-    nextZIndex.current = loadedPieces.length + 5;
+    nextZIndex.current = outfit.pieces.length + 5;
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
@@ -312,177 +349,112 @@ export function OutfitCanvas({ items }: Props) {
   );
 
   const activeBackdrop = BACKDROPS.find((b) => b.id === backdrop) || BACKDROPS[0];
-  const activeBackdropBg = c.surface === '#0E0E12' ? activeBackdrop.bgDark : activeBackdrop.bgLight;
+  const activeBackdropBg = isDark ? activeBackdrop.bgDark : activeBackdrop.bgLight;
 
   return (
     <View style={styles.container}>
-      {/* Top Header & Controls */}
-      <View style={styles.topControlBar}>
-        <View style={styles.barLeft}>
-          <Text style={styles.headerTitle}>Studio Canvas</Text>
-          <Text style={styles.headerSubtitle}>
-            {canvasPieces.length} {canvasPieces.length === 1 ? 'piece' : 'pieces'} styled
-          </Text>
-        </View>
-
-        <View style={styles.barRight}>
-          {/* Backdrop Button */}
-          <Pressable
-            accessibilityLabel="Select backdrop atmosphere"
-            accessibilityRole="button"
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowBackdropModal(true);
-            }}
-            style={({ pressed }) => [styles.toolBtn, pressed && styles.pressed]}
-          >
-            <Ionicons name="color-filter-outline" size={17} color={c.onSurface} />
-          </Pressable>
-
-          {/* Smart Shuffle Stylist */}
-          <Pressable
-            accessibilityLabel="Generate smart styling look"
-            accessibilityRole="button"
-            onPress={handleShuffle}
-            style={({ pressed }) => [styles.toolBtn, pressed && styles.pressed]}
-          >
-            <Ionicons name="sparkles" size={16} color={c.gold} />
-          </Pressable>
-
-          {/* Saved Looks Modal Trigger */}
-          <Pressable
-            accessibilityLabel="Open saved outfits"
-            accessibilityRole="button"
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowSavedModal(true);
-            }}
-            style={({ pressed }) => [styles.toolBtn, pressed && styles.pressed]}
-          >
-            <Ionicons name="bookmark-outline" size={17} color={c.onSurface} />
-          </Pressable>
-
-          {/* Save Current Look */}
-          {canvasPieces.length > 0 && (
-            <Pressable
-              accessibilityLabel="Save styled look"
-              accessibilityRole="button"
-              onPress={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowSavePrompt(true);
-              }}
-              style={({ pressed }) => [styles.toolBtn, styles.saveBtnActive, pressed && styles.pressed]}
-            >
-              <Ionicons name="heart" size={16} color={c.gold} />
-            </Pressable>
-          )}
-
-          {/* Export Lookbook Flatlay */}
-          {canvasPieces.length > 0 && (
-            <Pressable
-              accessibilityLabel="Export lookbook flatlay"
-              accessibilityRole="button"
-              onPress={handleExport}
-              disabled={isExporting}
-              style={({ pressed }) => [
-                styles.toolBtn,
-                styles.exportBtnActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              {isExporting ? (
-                <ActivityIndicator size="small" color={c.onPrimary} />
-              ) : (
-                <Ionicons name="share-outline" size={17} color={c.onPrimary} />
-              )}
-            </Pressable>
-          )}
-        </View>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Studio</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            void Haptics.selectionAsync();
+            setShowSavedModal(true);
+          }}
+          style={({ pressed }) => [styles.lookbookButton, pressed && styles.pressed]}
+        >
+          <Ionicons name="bookmark-outline" size={17} color={c.accent} />
+          <Text style={styles.lookbookLabel}>Saved looks</Text>
+        </Pressable>
       </View>
 
-      {/* Main Interactive Canvas Board */}
+      <View style={styles.toolbar}>
+        <StudioTool label="Backdrop" icon="contrast-outline" onPress={() => {
+          void Haptics.selectionAsync();
+          setShowBackdropModal(true);
+        }} />
+        <StudioTool label="Shuffle" icon="shuffle-outline" onPress={handleShuffle} disabled={items.length === 0} />
+        {canvasPieces.length > 0 && (
+          <>
+            <StudioTool label="Clear" icon="trash-outline" onPress={handleClear} />
+            <StudioTool label="Save" icon="bookmark-outline" onPress={() => {
+              void Haptics.selectionAsync();
+              setShowSavePrompt(true);
+            }} />
+            <StudioTool label="Share" icon="share-outline" onPress={handleExport} busy={isExporting} />
+          </>
+        )}
+      </View>
+
       <View
         ref={canvasRef}
         collapsable={false}
-        style={[
-          styles.canvasBoard,
-          { backgroundColor: activeBackdropBg },
-          backdrop === 'grid' && styles.gridBorder,
-        ]}
+        onLayout={({ nativeEvent }) => {
+          const { width, height } = nativeEvent.layout;
+          boardSize.current = { width, height };
+        }}
+        style={[styles.canvasBoard, { backgroundColor: activeBackdropBg }]}
         {...canvasBoardResponder.panHandlers}
       >
+        {backdrop === 'grid' && (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {gridLines.map((position) => (
+              <React.Fragment key={String(position)}>
+                <View style={[styles.gridVertical, { left: position }]} />
+                <View style={[styles.gridHorizontal, { top: position }]} />
+              </React.Fragment>
+            ))}
+          </View>
+        )}
+
         <Pressable
           accessibilityLabel="Canvas surface"
           style={StyleSheet.absoluteFill}
           onPress={() => setSelectedInstanceId(null)}
-        >
-          {canvasPieces.length === 0 ? (
-            <View style={styles.emptyCanvasNotice} pointerEvents="none">
-              <Ionicons name="shirt-outline" size={38} color={c.onSurfaceVariant} />
-              <Text style={styles.emptyCanvasTitle}>An empty canvas awaits</Text>
+        />
+        {canvasPieces.length === 0 ? (
+          <View style={styles.emptyCanvasNotice}>
+            <View style={styles.emptyFrame}>
+              <Text style={styles.emptyCanvasTitle}>Build a look</Text>
               <Text style={styles.emptyCanvasSubtitle}>
-                Add pieces from the tray below or tap the sparkle icon to generate a styled look.
+                {items.length > 0 ? 'Tap a piece below to place it on the board.' : 'Add a wardrobe piece to start styling.'}
               </Text>
+              {items.length === 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onAddToArchive}
+                  style={({ pressed }) => [styles.lookbookButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.lookbookLabel}>Add a piece</Text>
+                  <Ionicons name="arrow-forward" size={16} color={c.accent} />
+                </Pressable>
+              )}
             </View>
-          ) : (
-            canvasPieces.map((piece) => (
-              <DraggablePiece
-                key={piece.instanceId}
-                data={piece}
-                isSelected={!isExporting && selectedInstanceId === piece.instanceId}
-                onSelect={() => setSelectedInstanceId(piece.instanceId)}
-                onRemove={() => handleRemovePiece(piece.instanceId)}
-                onBringToFront={() => handleBringToFront(piece.instanceId)}
-                onSendToBack={() => handleSendToBack(piece.instanceId)}
-                onUpdateScale={(newScale) => handleUpdateScale(piece.instanceId, newScale)}
-                onMoveEnd={(x, y) => handleUpdatePosition(piece.instanceId, x, y)}
-                palette={c}
-              />
-            ))
-          )}
-        </Pressable>
-
-        {/* Floating Quick Action Dock */}
-        {!isExporting && (
-          <View style={styles.canvasCornerDock}>
-            <Pressable
-              accessibilityLabel="Shuffle styling look"
-              accessibilityRole="button"
-              onPress={handleShuffle}
-              hitSlop={6}
-              style={({ pressed }) => [styles.cornerDockBtn, pressed && styles.pressed]}
-            >
-              <Ionicons name="shuffle" size={15} color={c.onSurface} />
-            </Pressable>
-
-            {canvasPieces.length > 0 && (
-              <Pressable
-                accessibilityLabel="Clear canvas"
-                accessibilityRole="button"
-                onPress={handleClear}
-                hitSlop={6}
-                style={({ pressed }) => [styles.cornerDockBtn, pressed && styles.pressed]}
-              >
-                <Ionicons name="trash-outline" size={15} color={c.error} />
-              </Pressable>
-            )}
           </View>
+        ) : (
+          canvasPieces.map((piece) => (
+            <DraggablePiece
+              key={piece.instanceId}
+              data={piece}
+              isSelected={!isExporting && selectedInstanceId === piece.instanceId}
+              onSelect={() => setSelectedInstanceId(piece.instanceId)}
+              onRemove={() => handleRemovePiece(piece.instanceId)}
+              onBringToFront={() => handleBringToFront(piece.instanceId)}
+              onSendToBack={() => handleSendToBack(piece.instanceId)}
+              onUpdateScale={(newScale) => handleUpdateScale(piece.instanceId, newScale)}
+              onMoveEnd={(x, y) => handleUpdatePosition(piece.instanceId, x, y)}
+              palette={c}
+            />
+          ))
         )}
 
-        {/* Undo Floating Banner */}
-        {!isExporting && lastRemovedPiece && (
-          <View style={styles.undoBanner}>
-            <Text style={styles.undoText}>Piece removed</Text>
-            <Pressable
-              accessibilityLabel="Undo piece removal"
-              accessibilityRole="button"
-              onPress={handleUndoRemove}
-              hitSlop={8}
-              style={styles.undoBtn}
-            >
-              <Text style={styles.undoBtnText}>Undo</Text>
-            </Pressable>
-          </View>
+        {!isExporting && undo && (
+          <StudioUndoBanner
+            key={undo.kind}
+            message={UNDO_TEXT[undo.kind]}
+            motionEnabled={motionEnabled}
+            onUndo={handleUndo}
+          />
         )}
       </View>
 
@@ -493,7 +465,7 @@ export function OutfitCanvas({ items }: Props) {
       <BackdropSelector
         visible={showBackdropModal}
         selectedBackdrop={backdrop}
-        onSelect={setBackdrop}
+        onSelect={onBackdropChange}
         onClose={() => setShowBackdropModal(false)}
       />
 
@@ -516,13 +488,13 @@ export function OutfitCanvas({ items }: Props) {
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.promptModal}>
-            <Text style={styles.promptTitle}>Save Styled Look</Text>
-            <Text style={styles.promptSubtitle}>Give your outfit combination a name:</Text>
+            <Text style={styles.promptTitle}>Save look</Text>
+            <Text style={styles.promptSubtitle}>Name this outfit.</Text>
 
             <TextInput
               value={outfitName}
               onChangeText={setOutfitName}
-              placeholder="e.g. Silk Minimal Ensemble"
+              placeholder="e.g. Sunday layers"
               placeholderTextColor={c.onSurfaceVariant}
               style={styles.promptInput}
               autoFocus
@@ -543,7 +515,7 @@ export function OutfitCanvas({ items }: Props) {
                 onPress={handleSaveLookConfirm}
                 style={[styles.promptBtn, styles.promptSaveBtn]}
               >
-                <Text style={styles.promptSaveText}>Save Look</Text>
+                <Text style={styles.promptSaveText}>Save look</Text>
               </Pressable>
             </View>
           </View>
@@ -560,7 +532,7 @@ export function OutfitCanvas({ items }: Props) {
         <View style={styles.modalBackdrop}>
           <View style={styles.exportModalCard}>
             <View style={styles.exportModalHeader}>
-              <Text style={styles.exportModalTitle}>Lookbook Flatlay</Text>
+              <Text style={styles.exportModalTitle}>Outfit preview</Text>
               <Pressable
                 accessibilityLabel="Close export modal"
                 accessibilityRole="button"
@@ -598,7 +570,7 @@ export function OutfitCanvas({ items }: Props) {
                 style={[styles.exportActionBtn, styles.exportShareBtn]}
               >
                 <Ionicons name="share-social" size={17} color={c.onPrimary} />
-                <Text style={styles.exportShareBtnText}>Share Lookbook</Text>
+                <Text style={styles.exportShareBtnText}>Share look</Text>
               </Pressable>
             </View>
           </View>
@@ -608,108 +580,120 @@ export function OutfitCanvas({ items }: Props) {
   );
 }
 
+function StudioUndoBanner({ message, motionEnabled, onUndo }: {
+  message: string;
+  motionEnabled: boolean;
+  onUndo: () => void;
+}) {
+  const c = useTheme();
+  const styles = makeStyles(c);
+  const entrance = useEntranceMotion(motionEnabled, 8);
+
+  return (
+    <Animated.View style={[styles.undoBanner, entrance]}>
+      <Text accessibilityLiveRegion="polite" style={styles.undoText}>{message}</Text>
+      <Pressable
+        accessibilityLabel={`Undo: ${message}`}
+        accessibilityRole="button"
+        onPress={onUndo}
+        hitSlop={8}
+        style={({ pressed }) => [styles.undoBtn, pressed && styles.pressed]}
+      >
+        <Text style={styles.undoBtnText}>Undo</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+type StudioToolProps = {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+};
+
+function StudioTool({ label, icon, onPress, disabled, busy }: StudioToolProps) {
+  const c = useTheme();
+  const styles = makeToolStyles(c);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || busy, busy }}
+      disabled={disabled || busy}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tool, (pressed || disabled) && styles.muted]}
+    >
+      {busy ? (
+        <ActivityIndicator size="small" color={c.accent} />
+      ) : (
+        <Ionicons name={icon} size={19} color={c.onSurface} />
+      )}
+      <Text style={styles.label}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const makeToolStyles = (c: Palette) =>
+  StyleSheet.create({
+    tool: { flex: 1, minHeight: 51, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 5 },
+    label: { fontFamily: fonts.medium, color: c.onSurface, fontSize: 11, textAlign: 'center' },
+    muted: { opacity: 0.55 },
+  });
+
 function makeStyles(c: Palette) {
   return StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: c.surface,
     },
-    topControlBar: {
+    header: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
-      paddingHorizontal: 18,
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: c.outlineVariant,
-      backgroundColor: c.surface,
-    },
-    barLeft: {
-      flex: 1,
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      paddingTop: 8,
+      paddingBottom: 4,
+      gap: 6,
     },
     headerTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 20,
+      fontFamily: fonts.editorial,
+      fontSize: 55,
       color: c.onSurface,
+      includeFontPadding: false,
     },
-    headerSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 12,
-      color: c.onSurfaceVariant,
-      marginTop: 1,
-    },
-    barRight: {
+    lookbookButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 8 },
+    lookbookLabel: { fontFamily: fonts.semiBold, fontSize: 13, color: c.accent },
+    toolbar: {
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
+      marginHorizontal: 20,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
     },
-    toolBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: c.surfaceVariant,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-    },
-    saveBtnActive: {
-      borderColor: c.gold,
-      backgroundColor: c.goldContainer,
-    },
-    exportBtnActive: {
-      backgroundColor: c.primary,
-      borderColor: c.primary,
-    },
-    canvasBoard: {
-      flex: 1,
-      position: 'relative',
-      overflow: 'hidden',
-    },
-    gridBorder: {
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-    },
+    canvasBoard: { flex: 1, position: 'relative', overflow: 'hidden' },
+    gridVertical: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth, backgroundColor: c.outline },
+    gridHorizontal: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.outline },
     emptyCanvasNotice: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 32,
-      gap: 8,
+      paddingHorizontal: 24,
+      paddingVertical: 10,
     },
-    emptyCanvasTitle: {
-      fontFamily: fonts.displayMedium,
-      fontSize: 17,
-      color: c.onSurface,
-      marginTop: 6,
-    },
-    emptyCanvasSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-      textAlign: 'center',
-      lineHeight: 18,
-    },
-    canvasCornerDock: {
-      position: 'absolute',
-      top: 14,
-      right: 14,
-      gap: 8,
-      zIndex: 999,
-    },
-    cornerDockBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: c.surfaceContainer,
+    emptyFrame: {
+      backgroundColor: c.surface,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
       alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.15,
-      shadowRadius: 2,
-      elevation: 2,
+      width: '100%',
+      maxWidth: 300,
     },
+    emptyCanvasTitle: { fontFamily: fonts.editorial, fontSize: 38, color: c.onSurface, includeFontPadding: false },
+    emptyCanvasSubtitle: { fontFamily: fonts.regular, fontSize: 13, color: c.onSurfaceVariant, textAlign: 'center', lineHeight: 19 },
     undoBanner: {
       position: 'absolute',
       bottom: 16,
@@ -742,7 +726,7 @@ function makeStyles(c: Palette) {
     undoBtnText: {
       fontFamily: fonts.bold,
       fontSize: 12,
-      color: '#FFFFFF',
+      color: c.onGold,
     },
     modalBackdrop: {
       flex: 1,

@@ -1,15 +1,9 @@
-import {
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SEASON_ICONS, seasons } from '../constants';
+import { formatSeason } from '../lib/format';
 import type { Season } from '../types';
 import { useTheme, fonts, shapes, type Palette } from '../theme';
 
@@ -18,182 +12,73 @@ type Props = {
   onClose: () => void;
   selectedSeason: Season | 'All';
   onSeasonChange: (season: Season | 'All') => void;
-  onClearAll: () => void;
   resultCount: number;
 };
 
-export function FilterModal({
-  visible,
-  onClose,
-  selectedSeason,
-  onSeasonChange,
-  onClearAll,
-  resultCount,
-}: Props) {
+const options = ['All', ...seasons] as const;
+
+export function FilterModal({ visible, onClose, selectedSeason, onSeasonChange, resultCount }: Props) {
   const c = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = makeStyles(c);
 
-  const hasActiveFilters = selectedSeason !== 'All';
-
-  const handleSeasonSelect = (season: Season | 'All') => {
-    void Haptics.selectionAsync();
-    onSeasonChange(season);
-  };
-
-  const handleClear = () => {
-    void Haptics.selectionAsync();
-    onClearAll();
-  };
-
-  const handleApply = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    onClose();
-  };
-
-  const SEASON_COLORS: Record<string, { color: string; bg: string }> = {
-    Spring: { color: c.seasonSpring, bg: c.seasonSpringBg },
-    Summer: { color: c.seasonSummer, bg: c.seasonSummerBg },
-    Fall: { color: c.seasonFall, bg: c.seasonFallBg },
-    Winter: { color: c.seasonWinter, bg: c.seasonWinterBg },
-    All: { color: c.gold, bg: c.goldContainer },
-  };
-
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.backdrop}>
-        <Pressable style={styles.scrim} onPress={onClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
-
-          {/* Header */}
-          <View style={styles.headerRow}>
-            <View>
-              <Text style={styles.title}>Season Filter</Text>
-              <Text style={styles.subtitle}>Refine wardrobe collection</Text>
-            </View>
-            <View style={styles.headerActions}>
-              {hasActiveFilters && (
-                <Pressable onPress={handleClear} hitSlop={8} style={styles.clearBtn}>
-                  <Text style={styles.clearBtnText}>Reset</Text>
-                </Pressable>
-              )}
-              <Pressable
-                onPress={onClose}
-                hitSlop={8}
-                style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
-              >
-                <Ionicons name="close" size={19} color={c.onSurface} />
-              </Pressable>
-            </View>
-          </View>
-
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-            <View style={styles.seasonGrid}>
-              <Pressable
-                onPress={() => handleSeasonSelect('All')}
-                style={({ pressed }) => [
-                  styles.seasonTile,
-                  selectedSeason === 'All' && styles.seasonTileSelected,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <View
-                  style={[
-                    styles.seasonIconWrap,
-                    {
-                      backgroundColor:
-                        selectedSeason === 'All' ? SEASON_COLORS.All.bg : c.surfaceContainerHigh,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="grid-outline"
-                    size={17}
-                    color={selectedSeason === 'All' ? c.gold : c.onSurfaceVariant}
-                  />
-                </View>
-                <View style={styles.seasonTileInfo}>
-                  <Text
-                    style={[
-                      styles.seasonTileText,
-                      selectedSeason === 'All' && styles.seasonTileTextSelected,
-                    ]}
-                  >
-                    All Seasons
-                  </Text>
-                  <Text style={styles.seasonTileSub}>Complete wardrobe</Text>
-                </View>
-                {selectedSeason === 'All' && (
-                  <Ionicons name="checkmark-circle" size={18} color={c.gold} />
-                )}
-              </Pressable>
-
-              {seasons.map((s) => {
-                const isSelected = selectedSeason === s;
-                const iconName = SEASON_ICONS[s];
-                const sc = SEASON_COLORS[s];
-
-                return (
-                  <Pressable
-                    key={s}
-                    onPress={() => handleSeasonSelect(s)}
-                    style={({ pressed }) => [
-                      styles.seasonTile,
-                      isSelected && styles.seasonTileSelected,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.seasonIconWrap,
-                        {
-                          backgroundColor: isSelected ? sc.bg : c.surfaceContainerHigh,
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={iconName}
-                        size={17}
-                        color={isSelected ? sc.color : c.onSurfaceVariant}
-                      />
-                    </View>
-                    <View style={styles.seasonTileInfo}>
-                      <Text
-                        style={[
-                          styles.seasonTileText,
-                          isSelected && styles.seasonTileTextSelected,
-                        ]}
-                      >
-                        {s}
-                      </Text>
-                      <Text style={styles.seasonTileSub}>{s} edits</Text>
-                    </View>
-                    {isSelected && (
-                      <Ionicons name="checkmark-circle" size={18} color={sc.color} />
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </ScrollView>
-
-          {/* Footer Action */}
-          <View style={styles.footer}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 18) }]}>
+          <View style={styles.header}>
+            <Text accessibilityRole="header" style={styles.title}>Filter by season</Text>
             <Pressable
-              onPress={handleApply}
-              style={({ pressed }) => [styles.applyBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Close season filter"
+              onPress={onClose}
+              style={({ pressed }) => [styles.close, pressed && styles.pressed]}
             >
-              <Text style={styles.applyBtnText}>
-                {resultCount === 1 ? 'Show 1 Piece' : `Show ${resultCount} Pieces`}
-              </Text>
+              <Ionicons name="close" size={21} color={c.onSurface} />
             </Pressable>
           </View>
+
+          <ScrollView showsVerticalScrollIndicator={false}>
+            {options.map((season) => {
+              const selected = selectedSeason === season;
+              return (
+                <Pressable
+                  key={season}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    onSeasonChange(season);
+                  }}
+                  style={({ pressed }) => [styles.option, selected && styles.selected, pressed && styles.pressed]}
+                >
+                  <Ionicons
+                    name={season === 'All' ? 'grid-outline' : SEASON_ICONS[season]}
+                    size={18}
+                    color={selected ? c.accent : c.onSurfaceVariant}
+                  />
+                  <Text style={[styles.optionText, selected && styles.selectedText]}>
+                    {season === 'All' ? 'Any season' : formatSeason(season)}
+                  </Text>
+                  {selected && <Ionicons name="checkmark" size={19} color={c.accent} />}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onClose();
+            }}
+            style={({ pressed }) => [styles.apply, pressed && styles.pressed]}
+          >
+            <Text style={styles.applyText}>
+              {resultCount === 0 ? 'View results' : `Show ${resultCount} ${resultCount === 1 ? 'piece' : 'pieces'}`}
+            </Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -202,141 +87,32 @@ export function FilterModal({
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: c.scrim,
-    },
-    scrim: {
-      flex: 1,
-    },
+    backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: c.scrim },
     sheet: {
       backgroundColor: c.surfaceContainerLow,
       borderTopLeftRadius: shapes.xxl,
       borderTopRightRadius: shapes.xxl,
-      paddingTop: 12,
       paddingHorizontal: 20,
-      paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-      maxHeight: '75%',
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      paddingTop: 12,
+      maxHeight: '78%',
     },
-    handle: {
-      alignSelf: 'center',
-      width: 32,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: c.outlineVariant,
-      marginBottom: 16,
-    },
-    headerRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'flex-start',
-      marginBottom: 16,
-    },
-    title: {
-      fontFamily: fonts.displayBold,
-      color: c.onSurface,
-      fontSize: 22,
-      letterSpacing: -0.3,
-    },
-    subtitle: {
-      fontFamily: fonts.medium,
-      color: c.onSurfaceVariant,
-      fontSize: 12,
-      marginTop: 2,
-    },
-    headerActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
-    clearBtn: {
-      paddingHorizontal: 12,
-      paddingVertical: 5,
-      borderRadius: shapes.full,
-      backgroundColor: c.surfaceContainerHigh,
-    },
-    clearBtnText: {
-      fontFamily: fonts.bold,
-      color: c.gold,
-      fontSize: 12,
-    },
-    closeBtn: {
-      width: 34,
-      height: 34,
-      borderRadius: shapes.full,
-      backgroundColor: c.surfaceContainerHigh,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    body: {
-      paddingBottom: 16,
-    },
-    seasonGrid: {
-      gap: 8,
-    },
-    seasonTile: {
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
+    title: { fontFamily: fonts.editorial, color: c.onSurface, fontSize: 36, flexShrink: 1 },
+    close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    option: {
+      minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      padding: 12,
-      borderRadius: shapes.xl,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-      backgroundColor: c.cardBg,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
     },
-    seasonTileSelected: {
-      borderColor: c.gold,
-      backgroundColor: c.surfaceContainerHigh,
-    },
-    seasonIconWrap: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    seasonTileInfo: {
-      flex: 1,
-    },
-    seasonTileText: {
-      fontFamily: fonts.bold,
-      color: c.onSurface,
-      fontSize: 14.5,
-    },
-    seasonTileTextSelected: {
-      color: c.onSurface,
-    },
-    seasonTileSub: {
-      fontFamily: fonts.medium,
-      color: c.onSurfaceVariant,
-      fontSize: 11.5,
-      marginTop: 1,
-    },
-    footer: {
-      marginTop: 8,
-    },
-    applyBtn: {
-      height: 48,
-      borderRadius: shapes.full,
-      backgroundColor: c.primary,
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#000',
-      shadowOpacity: 0.12,
-      shadowRadius: 6,
-      elevation: 2,
-    },
-    applyBtnText: {
-      fontFamily: fonts.bold,
-      color: c.onPrimary,
-      fontSize: 15,
-      letterSpacing: 0.2,
-    },
-    pressed: {
-      opacity: 0.75,
-      transform: [{ scale: 0.97 }],
-    },
+    selected: { backgroundColor: c.accentContainer },
+    optionText: { flex: 1, fontFamily: fonts.medium, color: c.onSurface, fontSize: 14 },
+    selectedText: { fontFamily: fonts.semiBold, color: c.accent },
+    apply: { minHeight: 46, marginTop: 14, borderRadius: 2, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
+    applyText: { fontFamily: fonts.semiBold, color: c.onAccent, fontSize: 14 },
+    pressed: { opacity: 0.68 },
   });

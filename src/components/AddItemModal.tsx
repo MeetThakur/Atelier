@@ -15,37 +15,33 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { SEASON_ICONS, clothingCategories, seasons } from '../constants';
+import { SEASON_ICONS, seasons } from '../constants';
 import type { ClothingCategory, NewItemDraft, Season } from '../types';
+import { categoryAppearance, useWardrobeCategories } from '../lib/categories';
+import { formatSeason } from '../lib/format';
 import { pickImage, pickImages } from '../lib/images';
 import { useTheme, fonts, shapes, type Palette } from '../theme';
 
 type Props = {
   visible: boolean;
+  initialPhotos?: string[];
   onClose: () => void;
   onAdd: (draft: NewItemDraft) => Promise<void>;
 };
 
-const CATEGORY_ICONS: Record<ClothingCategory, keyof typeof Ionicons.glyphMap> = {
-  Tops: 'shirt-outline',
-  Bottoms: 'layers-outline',
-  Dresses: 'sparkles-outline',
-  Shoes: 'footsteps-outline',
-  Accessories: 'glasses-outline',
-};
-
-export function AddItemModal(props: Props) {
-  return <AddItemSheet key={props.visible ? 'open' : 'closed'} {...props} />;
+export function AddItemModal({ visible, ...props }: Props) {
+  return visible ? <AddItemSheet {...props} /> : null;
 }
 
-function AddItemSheet({ visible, onClose, onAdd }: Props) {
+function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>) {
   const c = useTheme();
   const styles = makeStyles(c);
 
+  const clothingCategories = useWardrobeCategories();
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<ClothingCategory>('Tops');
+  const [category, setCategory] = useState<ClothingCategory>(() => clothingCategories[0]);
   const [season, setSeason] = useState<Season>('All-Season');
-  const [photoUris, setPhotoUris] = useState<string[]>([]);
+  const [photoUris, setPhotoUris] = useState<string[]>(() => initialPhotos ?? []);
   const [saving, setSaving] = useState(false);
 
   const handleCamera = async () => {
@@ -104,7 +100,7 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
 
   return (
     <Modal
-      visible={visible}
+      visible
       transparent
       animationType="slide"
       onRequestClose={onClose}
@@ -119,8 +115,10 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
           <View style={styles.handle} />
 
           <View style={styles.headerRow}>
-            <Text style={styles.title}>Add piece</Text>
+            <Text accessibilityRole="header" style={styles.title}>Add piece</Text>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close add piece"
               onPress={onClose}
               hitSlop={10}
               style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
@@ -131,6 +129,7 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
 
           <ScrollView
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.scrollContent}
           >
             {/* Photo Selection */}
@@ -179,22 +178,24 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
             ) : (
               <View style={styles.photoSourceCards}>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={handleLibrary}
                   style={({ pressed }) => [styles.sourceCard, pressed && styles.pressed]}
                 >
-                  <View style={styles.sourceIconCircle}>
-                    <Ionicons name="images-outline" size={24} color={c.primary} />
+                  <View style={styles.sourceIcon}>
+                    <Ionicons name="images-outline" size={24} color={c.accent} />
                   </View>
                   <Text style={styles.sourceCardTitle}>Photo library</Text>
                   <Text style={styles.sourceCardHint}>Batch select up to 8</Text>
                 </Pressable>
 
                 <Pressable
+                  accessibilityRole="button"
                   onPress={handleCamera}
                   style={({ pressed }) => [styles.sourceCard, pressed && styles.pressed]}
                 >
-                  <View style={styles.sourceIconCircle}>
-                    <Ionicons name="camera-outline" size={24} color={c.primary} />
+                  <View style={styles.sourceIcon}>
+                    <Ionicons name="camera-outline" size={24} color={c.accent} />
                   </View>
                   <Text style={styles.sourceCardTitle}>Camera</Text>
                   <Text style={styles.sourceCardHint}>Photograph a piece</Text>
@@ -204,8 +205,9 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
 
             {/* Name Input */}
             <View style={styles.inputWrapper}>
-              <Text style={styles.fieldLabel}>PIECE NAME (OPTIONAL)</Text>
+              <Text style={styles.fieldLabel}>Piece name (optional)</Text>
               <TextInput
+                accessibilityLabel="Piece name"
                 value={name}
                 onChangeText={setName}
                 placeholder="e.g. Linen shirt"
@@ -216,22 +218,17 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
 
             {/* Category Selector */}
             <View style={styles.categorySection}>
-              <Text style={styles.fieldLabel}>CATEGORY</Text>
+              <Text style={styles.fieldLabel}>Category</Text>
               <View style={styles.categoryGrid}>
                 {clothingCategories.map((cat) => {
                   const isSelected = cat === category;
-                  const iconName = CATEGORY_ICONS[cat];
-                  const catColor = {
-                    Tops: { color: c.catTops, bg: c.catTopsBg },
-                    Bottoms: { color: c.catBottoms, bg: c.catBottomsBg },
-                    Dresses: { color: c.catDresses, bg: c.catDressesBg },
-                    Shoes: { color: c.catShoes, bg: c.catShoesBg },
-                    Accessories: { color: c.catAccessories, bg: c.catAccessoriesBg },
-                  }[cat];
+                  const catColor = categoryAppearance(cat, c);
 
                   return (
                     <Pressable
                       key={cat}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
                       onPress={() => handleCategorySelect(cat)}
                       style={({ pressed }) => [
                         styles.categoryTile,
@@ -242,7 +239,7 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
                       ]}
                     >
                       <Ionicons
-                        name={iconName}
+                        name={catColor.icon}
                         size={18}
                         color={isSelected ? catColor.color : c.onSurfaceVariant}
                       />
@@ -264,7 +261,7 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
 
             {/* Season Selector */}
             <View style={styles.formSection}>
-              <Text style={styles.fieldLabel}>SEASON</Text>
+              <Text style={styles.fieldLabel}>Season</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -277,6 +274,8 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
                   return (
                     <Pressable
                       key={s}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
                       onPress={() => handleSeasonSelect(s)}
                       style={({ pressed }) => [
                         styles.seasonChip,
@@ -297,7 +296,7 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
                             : styles.seasonChipTextUnselected,
                         ]}
                       >
-                        {s}
+                        {formatSeason(s)}
                       </Text>
                     </Pressable>
                   );
@@ -315,6 +314,7 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
               </Pressable>
 
               <Pressable
+                accessibilityRole="button"
                 onPress={handleAdd}
                 disabled={!hasPhotos || saving}
                 style={({ pressed }) => [
@@ -324,7 +324,7 @@ function AddItemSheet({ visible, onClose, onAdd }: Props) {
                 ]}
               >
                 {saving ? (
-                  <ActivityIndicator color={c.onPrimary} size="small" />
+                  <ActivityIndicator color={c.onAccent} size="small" />
                 ) : (
                   <Text style={styles.saveButtonText}>
                     {hasPhotos && photoUris.length > 1
@@ -375,16 +375,14 @@ const makeStyles = (c: Palette) =>
       marginBottom: 20,
     },
     title: {
-      fontFamily: fonts.displayBold,
+      fontFamily: fonts.editorial,
       color: c.onSurface,
-      fontSize: 24,
-      letterSpacing: 0.2,
+      fontSize: 42,
+      includeFontPadding: false,
     },
     closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: shapes.full,
-      backgroundColor: c.surfaceContainerHigh,
+      width: 44,
+      height: 44,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -399,21 +397,16 @@ const makeStyles = (c: Palette) =>
     sourceCard: {
       flex: 1,
       backgroundColor: c.surfaceContainerHigh,
-      borderRadius: shapes.lg,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-      paddingVertical: 18,
+      borderRadius: 2,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
+      paddingVertical: 14,
       paddingHorizontal: 12,
-      alignItems: 'center',
+      alignItems: 'flex-start',
       justifyContent: 'center',
     },
-    sourceIconCircle: {
-      width: 48,
-      height: 48,
-      borderRadius: shapes.full,
-      backgroundColor: c.primaryContainer,
-      alignItems: 'center',
-      justifyContent: 'center',
+    sourceIcon: {
+      alignItems: 'flex-start',
       marginBottom: 8,
     },
     sourceCardTitle: {
@@ -501,9 +494,9 @@ const makeStyles = (c: Palette) =>
       marginBottom: 18,
     },
     fieldLabel: {
-      fontFamily: fonts.extraBold,
-      color: c.onSurfaceVariant,
-      fontSize: 10.5,
+      fontFamily: fonts.semiBold,
+      color: c.onSurface,
+      fontSize: 13,
       letterSpacing: 1.1,
       marginBottom: 8,
     },
@@ -599,8 +592,8 @@ const makeStyles = (c: Palette) =>
     },
     cancelButton: {
       flex: 1,
-      height: 48,
-      borderRadius: shapes.full,
+      minHeight: 48,
+      borderRadius: 2,
       backgroundColor: c.surfaceContainerHigh,
       alignItems: 'center',
       justifyContent: 'center',
@@ -612,9 +605,9 @@ const makeStyles = (c: Palette) =>
     },
     saveButton: {
       flex: 1.6,
-      height: 48,
-      borderRadius: shapes.full,
-      backgroundColor: c.primary,
+      minHeight: 48,
+      borderRadius: 2,
+      backgroundColor: c.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -623,7 +616,7 @@ const makeStyles = (c: Palette) =>
     },
     saveButtonText: {
       fontFamily: fonts.bold,
-      color: c.onPrimary,
+      color: c.onAccent,
       fontSize: 14.5,
     },
     pressed: {
