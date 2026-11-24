@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useTheme, fonts, shapes, type Palette } from '../../theme';
+import { useTheme, fonts, type Palette } from '../../theme';
+import { BrutalBox, Sticker } from '../Brutal';
 import type { Item } from '../../types';
 import type { WardrobeInsight } from './statsTypes';
 
@@ -113,21 +114,19 @@ export function CapsuleInsights({ items, itemWearCounts }: Props) {
 
   if (insights.length === 0) return null;
 
+  const tones = [c.catTopsBg, c.catBottomsBg, c.catDressesBg, c.catShoesBg, c.catAccessoriesBg];
+
   return (
     <View style={styles.container}>
-      <Text style={styles.kicker}>FROM THE FITTING ROOM</Text>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Notes</Text>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>Stylist notes</Text>
 
       <View style={styles.insightsList}>
         {insights.map((insight, index) => (
-          <View key={insight.id} style={styles.insightCard}>
-            <View style={styles.cardTop}>
-              <Text style={styles.noteNo}>{String(index + 1).padStart(2, '0')}</Text>
-              <Text style={styles.tagText}>{insight.tag}</Text>
-            </View>
+          <BrutalBox key={insight.id} background={tones[index % tones.length]} contentStyle={styles.insightCard}>
+            <Sticker label={insight.tag} tone="paper" small rotate={index % 2 === 0 ? -3 : 3} style={styles.tag} />
             <Text style={styles.insightTitle}>{insight.title}</Text>
             <Text style={styles.insightBody}>{insight.body}</Text>
-          </View>
+          </BrutalBox>
         ))}
       </View>
     </View>
@@ -137,21 +136,11 @@ export function CapsuleInsights({ items, itemWearCounts }: Props) {
 function makeStyles(c: Palette) {
   return StyleSheet.create({
     container: { marginBottom: 28 },
-    kicker: { fontFamily: fonts.monoMedium, fontSize: 10, letterSpacing: 1.6, color: c.accent, marginBottom: 2 },
-    sectionTitle: { fontFamily: fonts.editorial, fontSize: 34, lineHeight: 40, color: c.onSurface, marginBottom: 12 },
-    insightsList: { gap: 10 },
-    insightCard: {
-      backgroundColor: c.surfaceContainerLow,
-      borderRadius: shapes.sm,
-      padding: 16,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: c.outline,
-    },
-    cardTop: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-    noteNo: { fontFamily: fonts.monoMedium, fontSize: 10.5, color: c.onSurface },
-    tagText: { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.4, color: c.accent },
-    insightTitle: { fontFamily: fonts.editorial, fontSize: 22, lineHeight: 26, color: c.onSurface, marginBottom: 4 },
-    insightBody: { fontFamily: fonts.regular, fontSize: 13.5, color: c.onSurfaceVariant, lineHeight: 20 },
+    sectionTitle: { fontFamily: fonts.extraBold, fontSize: 28, letterSpacing: -1.1, color: c.onSurface, marginBottom: 12 },
+    insightsList: { gap: 12 },
+    insightCard: { padding: 16 },
+    tag: { marginBottom: 10 },
+    insightTitle: { fontFamily: fonts.extraBold, fontSize: 19, letterSpacing: -0.5, color: '#111111', marginBottom: 4 },
+    insightBody: { fontFamily: fonts.medium, fontSize: 14, color: '#2E2E2E', lineHeight: 20 },
   });
 }

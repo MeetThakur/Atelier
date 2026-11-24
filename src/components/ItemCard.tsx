@@ -3,19 +3,21 @@ import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { formatSeason, itemDisplayName } from '../lib/format';
+import { categoryAppearance } from '../lib/categories';
 import type { Item } from '../types';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
+import { BrutalBox, Sticker } from './Brutal';
 
 type Props = {
   item: Item;
-  catalogNo?: number;
+  tilt?: number;
   motionEnabled: boolean;
   onPress: () => void;
   onOpenMenu: () => void;
   onToggleFavorite: (id: string) => void;
 };
 
-export const ItemCard = memo(function ItemCard({ item, catalogNo, motionEnabled, onPress, onOpenMenu, onToggleFavorite }: Props) {
+export const ItemCard = memo(function ItemCard({ item, tilt = 0, motionEnabled, onPress, onOpenMenu, onToggleFavorite }: Props) {
   const c = useTheme();
   const styles = makeStyles(c);
   const singleTap = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -32,7 +34,7 @@ export const ItemCard = memo(function ItemCard({ item, catalogNo, motionEnabled,
       heartScale.setValue(0);
       heartOpacity.setValue(1);
       Animated.sequence([
-        Animated.spring(heartScale, { toValue: 1, friction: 5, useNativeDriver: true }),
+        Animated.spring(heartScale, { toValue: 1, friction: 4, useNativeDriver: true }),
         Animated.timing(heartOpacity, { toValue: 0, duration: 260, useNativeDriver: true }),
       ]).start();
     }
@@ -54,8 +56,8 @@ export const ItemCard = memo(function ItemCard({ item, catalogNo, motionEnabled,
 
   const displayName = itemDisplayName(item);
   const season = formatSeason(item.season);
-  const metadata = (displayName === item.category ? season : `${item.category} — ${season}`).toUpperCase();
-  const tagNo = catalogNo === undefined ? null : `Nº ${String(catalogNo).padStart(3, '0')}`;
+  const metadata = displayName === item.category ? season : `${item.category} · ${season}`;
+  const tone = categoryAppearance(item.category, c);
 
   return (
     <View>
@@ -76,34 +78,38 @@ export const ItemCard = memo(function ItemCard({ item, catalogNo, motionEnabled,
         }}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <View style={styles.photo}>
-          <Image source={{ uri: item.image }} style={styles.image} resizeMode="contain" />
-          {tagNo && <Text style={styles.tagNo}>{tagNo}</Text>}
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.heart, { opacity: heartOpacity, transform: [{ scale: heartScale }] }]}
-          >
-            <Ionicons name="heart" size={52} color={c.accent} />
-          </Animated.View>
-        </View>
-        <View style={styles.caption}>
-          <View style={styles.eyelet} />
-          <View style={styles.captionCopy}>
-            <Text style={styles.name} numberOfLines={2}>{displayName}</Text>
+        <BrutalBox>
+          <View style={[styles.photo, { backgroundColor: tone.bg }]}>
+            <Image source={{ uri: item.image }} style={styles.image} resizeMode="contain" />
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.heart, { opacity: heartOpacity, transform: [{ scale: heartScale }, { rotate: `${tilt * 2}deg` }] }]}
+            >
+              <Sticker label="LOVE IT!" rotate={-8} />
+            </Animated.View>
+          </View>
+          <View style={styles.caption}>
+            <Text style={styles.name} numberOfLines={1}>{displayName}</Text>
             <Text style={styles.meta} numberOfLines={1}>{metadata}</Text>
           </View>
-        </View>
+        </BrutalBox>
       </Pressable>
+
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${item.favorite ? 'Unfavorite' : 'Favorite'} ${displayName}`}
         accessibilityState={{ selected: item.favorite }}
         onPress={handleFavoritePress}
+        hitSlop={6}
         style={({ pressed }) => [styles.favoriteTarget, pressed && styles.pressed]}
       >
-        <View style={styles.favoriteMark}>
-          <Ionicons name={item.favorite ? 'heart' : 'heart-outline'} size={16} color={item.favorite ? c.accent : c.onSurfaceVariant} />
-        </View>
+        {item.favorite ? (
+          <Sticker label="LOVE" small rotate={10 + tilt} />
+        ) : (
+          <View style={styles.favoriteMark}>
+            <Ionicons name="heart-outline" size={16} color="#111111" />
+          </View>
+        )}
       </Pressable>
     </View>
   );
@@ -113,31 +119,28 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     photo: {
       width: '100%',
-      aspectRatio: 4 / 5,
-      backgroundColor: c.imageBg,
-      borderRadius: shapes.sm,
-      overflow: 'hidden',
+      aspectRatio: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      padding: 14,
+      padding: 16,
+      borderBottomWidth: brutal.border,
+      borderColor: c.ink,
     },
     image: { width: '100%', height: '100%' },
-    tagNo: {
-      position: 'absolute',
-      left: 10,
-      top: 10,
-      fontFamily: fonts.mono,
-      fontSize: 9.5,
-      letterSpacing: 0.8,
-      color: c.onSurfaceVariant,
-    },
     heart: { position: 'absolute' },
-    favoriteTarget: { position: 'absolute', top: 0, right: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    favoriteMark: { width: 28, height: 28, borderRadius: 14, backgroundColor: c.surfaceContainerLowest, alignItems: 'center', justifyContent: 'center' },
-    caption: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingTop: 10, paddingBottom: 4 },
-    eyelet: { width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderColor: c.onSurfaceVariant, marginTop: 5 },
-    captionCopy: { flex: 1 },
-    name: { fontFamily: fonts.medium, color: c.onSurface, fontSize: 14, lineHeight: 18, letterSpacing: -0.1 },
-    meta: { fontFamily: fonts.mono, color: c.onSurfaceVariant, fontSize: 9.5, letterSpacing: 0.9, marginTop: 4 },
-    pressed: { opacity: 0.75 },
+    favoriteTarget: { position: 'absolute', top: 6, right: 0, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    favoriteMark: {
+      width: 32,
+      height: 32,
+      borderRadius: shapes.full,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      backgroundColor: '#FFFFFF',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    caption: { paddingHorizontal: 12, paddingTop: 9, paddingBottom: 11, gap: 2 },
+    name: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 15, letterSpacing: -0.3 },
+    meta: { fontFamily: fonts.medium, color: c.onSurfaceVariant, fontSize: 12 },
+    pressed: { opacity: 0.85 },
   });

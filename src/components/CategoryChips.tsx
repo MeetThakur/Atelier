@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useWardrobeCategories } from '../lib/categories';
 import type { Category } from '../types';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
 
 type Props = {
   value: Category;
@@ -33,9 +33,9 @@ export function CategoryChips({ value, onChange, counts }: Props) {
             }}
             style={({ pressed }) => [styles.option, selected && styles.selected, pressed && styles.pressed]}
           >
-            <Text style={[styles.label, selected && styles.selectedLabel]}>{category.toUpperCase()}</Text>
+            <Text style={[styles.label, selected && styles.selectedLabel]}>{category}</Text>
             {count !== undefined && (
-              <Text style={[styles.count, selected && styles.selectedCount]}>{String(count).padStart(2, '0')}</Text>
+              <Text style={[styles.count, selected && styles.selectedCount]}>{count}</Text>
             )}
           </Pressable>
         );
@@ -46,22 +46,22 @@ export function CategoryChips({ value, onChange, counts }: Props) {
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    row: { gap: 6, minHeight: 44, alignItems: 'center', paddingVertical: 6 },
+    row: { gap: 8, alignItems: 'center', paddingVertical: 4, paddingRight: 4 },
     option: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 3,
-      minHeight: 32,
-      paddingHorizontal: 11,
-      paddingTop: 9,
-      borderRadius: shapes.sm,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
+      alignItems: 'center',
+      gap: 6,
+      height: 40,
+      paddingHorizontal: 14,
+      borderRadius: shapes.md,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
     },
-    selected: { backgroundColor: c.primary, borderColor: c.primary },
-    label: { fontFamily: fonts.monoMedium, fontSize: 11, letterSpacing: 1.1, color: c.onSurface },
-    selectedLabel: { color: c.onPrimary },
-    count: { fontFamily: fonts.mono, fontSize: 8, color: c.onSurfaceVariant, marginTop: -2 },
-    selectedCount: { color: c.accent },
-    pressed: { opacity: 0.6 },
+    selected: { backgroundColor: c.ink },
+    label: { fontFamily: fonts.bold, fontSize: 14, color: c.onSurface },
+    selectedLabel: { color: c.surface },
+    count: { fontFamily: fonts.semiBold, fontSize: 12, color: c.onSurfaceVariant },
+    selectedCount: { color: c.surface, opacity: 0.7 },
+    pressed: { opacity: 0.7 },
   });

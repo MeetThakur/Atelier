@@ -30,7 +30,7 @@ Modular layout under `src/`; `App.tsx` owns tab state + archive screen wiring; t
 ```
 App.tsx                  tab state, archive screen: filters/sort/modals + FlatList grid
 src/
-  theme.tsx              ThemeProvider context; light/dark "Cutting Room" palettes (paper/ink/chalk-red)
+  theme.tsx              ThemeProvider context; light/dark "Sticker Shop" palettes (ink/lime/pink + pastels)
                          tokens; mode persisted (@atelier_theme_mode). ALL colors come from here.
   types.ts               Category ('All' | 'Tops' | 'Bottoms' | 'Dresses' | 'Shoes' | 'Accessories'),
                          ClothingCategory, Season, SortMode, AppTab, Item, SavedOutfit, NewItemDraft
@@ -74,7 +74,7 @@ eas.json                 preview profile builds an installable APK
 
 ## Conventions
 
-- Identity ("Cutting Room"): pattern-paper surface `#F1ECE2`, ink `#191816`, one chalk-red thread accent `#C4432B` (dark: charcoal `#141312`, chalk `#EFE9DD`, `#EE6A4E`). Primary buttons are ink (`StitchButton`, dashed inner stitch), accent is reserved for markers/hearts/selection. Type: Instrument Serif for every screen/section title, DM Sans for body, DM Mono uppercase for labels, counts and catalogue numbers (`fonts.mono*`). Screen titles use `ScreenTitle` (mono kicker + serif title + measuring-tape `Ruler`); full tokens in theme.tsx.
+- Identity ("Sticker Shop", neo-brutalist): off-white `#F7F7F2` / ink `#111111` (dark: `#121212` / `#F4F4EE`), lime `#C6F432` for primary actions and the active tab, pink `#FF7AB6` for stickers/love. 2px ink borders and hard offset shadows everywhere (`brutal` tokens). Per-category pastel tiles come from `categoryAppearance()` (`cat*Bg`). Type is Bricolage Grotesque only (800 for titles). Use `BrutalBox`, `BrutalButton`, `Sticker`, `IconSquare` from `components/Brutal.tsx` and `ScreenTitle` (big title + rotated sticker) rather than hand-rolling borders/shadows.
 - 5 Categories: `Tops`, `Bottoms`, `Dresses`, `Shoes`, `Accessories`.
 - Styles: each component owns a `makeStyles(c)` returning `StyleSheet.create` with dense entries; OutfitCanvas also has a static module-level sheet for per-piece internals that don't depend on theme.
 - UI text tone: short, warm, editorial elegance ("An empty atelier awaits", "Save Styled Look").

@@ -21,7 +21,8 @@ import type { Item, SavedOutfit } from '../types';
 import { loadOutfits, saveOutfits } from '../lib/storage';
 import { useEntranceMotion } from '../hooks/useMotion';
 import { ScreenTitle } from './ScreenTitle';
-import { useTheme, useThemeMode, fonts, shapes, type Palette } from '../theme';
+import { BrutalButton } from './Brutal';
+import { useTheme, useThemeMode, brutal, fonts, shapes, type Palette } from '../theme';
 import type { CanvasBackdrop, CanvasPieceData } from './studio/canvasTypes';
 import {
   BACKDROPS,
@@ -357,43 +358,44 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
       <View style={styles.header}>
         <ScreenTitle
           compact
-          kicker={canvasPieces.length === 0 ? 'The studio — an empty board' : `The studio — ${canvasPieces.length} on the board`}
-          title="Studio"
-          marker={canvasPieces.length > 0 ? canvasPieces.length * 10 : null}
+          title="Style it"
+          sticker={canvasPieces.length > 0 ? `${canvasPieces.length} on board` : undefined}
+          stickerTone="lime"
           trailing={(
-            <Pressable
-              accessibilityRole="button"
+            <BrutalButton
+              label="Lookbook"
+              icon="bookmark"
+              tone="pink"
+              size="compact"
               onPress={() => {
                 void Haptics.selectionAsync();
                 setShowSavedModal(true);
               }}
-              style={({ pressed }) => [styles.lookbookButton, pressed && styles.pressed]}
-            >
-              <Ionicons name="bookmark-outline" size={15} color={c.onSurface} />
-              <Text style={styles.lookbookLabel}>LOOKBOOK</Text>
-            </Pressable>
+            />
           )}
         />
       </View>
 
       <View style={styles.toolbar}>
-        <StudioTool label="Backdrop" icon="contrast-outline" onPress={() => {
+        <StudioTool label="Backdrop" icon="contrast" onPress={() => {
           void Haptics.selectionAsync();
           setShowBackdropModal(true);
         }} />
-        <StudioTool label="Shuffle" icon="shuffle-outline" onPress={handleShuffle} disabled={items.length === 0} />
+        <StudioTool label="Shuffle" icon="shuffle" onPress={handleShuffle} disabled={items.length === 0} />
         {canvasPieces.length > 0 && (
           <>
-            <StudioTool label="Clear" icon="trash-outline" onPress={handleClear} />
-            <StudioTool label="Save" icon="bookmark-outline" onPress={() => {
+            <StudioTool label="Clear" icon="trash" onPress={handleClear} />
+            <StudioTool label="Save" icon="bookmark" onPress={() => {
               void Haptics.selectionAsync();
               setShowSavePrompt(true);
             }} />
-            <StudioTool label="Share" icon="share-outline" onPress={handleExport} busy={isExporting} />
+            <StudioTool label="Share" icon="share" onPress={handleExport} busy={isExporting} />
           </>
         )}
       </View>
 
+      <View style={styles.boardWrap}>
+      <View pointerEvents="none" style={styles.boardShadow} />
       <View
         ref={canvasRef}
         collapsable={false}
@@ -423,7 +425,6 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
         {canvasPieces.length === 0 ? (
           <View style={styles.emptyCanvasNotice}>
             <View style={styles.emptyFrame}>
-              <Text style={styles.emptyKicker}>BOARD Nº 01</Text>
               <Text style={styles.emptyCanvasTitle}>Build a look</Text>
               <Text style={styles.emptyCanvasSubtitle}>
                 {items.length > 0 ? 'Tap a piece below to place it on the board.' : 'Add a wardrobe piece to start styling.'}
@@ -434,8 +435,8 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
                   onPress={onAddToArchive}
                   style={({ pressed }) => [styles.lookbookButton, pressed && styles.pressed]}
                 >
-                  <Text style={[styles.lookbookLabel, styles.threadLabel]}>ADD A PIECE</Text>
-                  <Ionicons name="arrow-forward" size={15} color={c.accent} />
+                  <Text style={styles.lookbookLabel}>Add a piece</Text>
+                  <Ionicons name="arrow-forward" size={16} color="#111111" />
                 </Pressable>
               )}
             </View>
@@ -465,6 +466,7 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
             onUndo={handleUndo}
           />
         )}
+      </View>
       </View>
 
       {/* Wardrobe Tray / Drawer */}
@@ -639,15 +641,25 @@ function StudioTool({ label, icon, onPress, disabled, busy }: StudioToolProps) {
       ) : (
         <Ionicons name={icon} size={18} color={c.onSurface} />
       )}
-      <Text style={styles.label}>{label.toUpperCase()}</Text>
+      <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
 }
 
 const makeToolStyles = (c: Palette) =>
   StyleSheet.create({
-    tool: { flex: 1, minHeight: 51, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 5 },
-    label: { fontFamily: fonts.monoMedium, color: c.onSurface, fontSize: 9.5, letterSpacing: 1.1, textAlign: 'center' },
+    tool: {
+      flex: 1,
+      height: 54,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 2,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
+    },
+    label: { fontFamily: fonts.bold, color: c.onSurface, fontSize: 11.5, textAlign: 'center' },
     muted: { opacity: 0.55 },
   });
 
@@ -664,24 +676,26 @@ function makeStyles(c: Palette) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      minHeight: 40,
-      paddingHorizontal: 12,
-      marginBottom: 8,
-      borderRadius: shapes.sm,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.onSurface,
+      height: 44,
+      paddingHorizontal: 16,
+      marginTop: 14,
+      borderRadius: shapes.full,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      backgroundColor: c.lime,
     },
-    lookbookLabel: { fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.2, color: c.onSurface },
-    threadLabel: { color: c.accent },
+    lookbookLabel: { fontFamily: fonts.extraBold, fontSize: 14, color: '#111111' },
     toolbar: {
       flexDirection: 'row',
+      gap: 6,
       marginHorizontal: 20,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
+      marginBottom: 12,
     },
-    canvasBoard: { flex: 1, position: 'relative', overflow: 'hidden' },
-    gridVertical: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth, backgroundColor: c.outline },
-    gridHorizontal: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.outline },
+    boardWrap: { flex: 1, marginHorizontal: 20, marginBottom: 14, paddingRight: brutal.shadow, paddingBottom: brutal.shadow },
+    boardShadow: { position: 'absolute', top: brutal.shadow, left: brutal.shadow, right: 0, bottom: 0, borderRadius: shapes.xxl, backgroundColor: c.shadow },
+    canvasBoard: { flex: 1, position: 'relative', overflow: 'hidden', borderRadius: shapes.xxl, borderWidth: brutal.border, borderColor: c.ink },
+    gridVertical: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: c.outlineVariant },
+    gridHorizontal: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: c.outlineVariant },
     emptyCanvasNotice: {
       flex: 1,
       alignItems: 'center',
@@ -690,20 +704,15 @@ function makeStyles(c: Palette) {
       paddingVertical: 10,
     },
     emptyFrame: {
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: c.onSurfaceVariant,
-      borderRadius: shapes.sm,
       paddingVertical: 22,
       paddingHorizontal: 20,
-      gap: 4,
+      gap: 6,
       alignItems: 'center',
       width: '100%',
       maxWidth: 300,
     },
-    emptyKicker: { fontFamily: fonts.monoMedium, fontSize: 10, letterSpacing: 1.6, color: c.accent },
-    emptyCanvasTitle: { fontFamily: fonts.editorial, fontSize: 40, color: c.onSurface, includeFontPadding: false },
-    emptyCanvasSubtitle: { fontFamily: fonts.regular, fontSize: 13, color: c.onSurfaceVariant, textAlign: 'center', lineHeight: 19 },
+    emptyCanvasTitle: { fontFamily: fonts.extraBold, fontSize: 34, letterSpacing: -1.4, color: c.onSurface, includeFontPadding: false },
+    emptyCanvasSubtitle: { fontFamily: fonts.medium, fontSize: 14, color: c.onSurfaceVariant, textAlign: 'center', lineHeight: 20 },
     undoBanner: {
       position: 'absolute',
       bottom: 16,

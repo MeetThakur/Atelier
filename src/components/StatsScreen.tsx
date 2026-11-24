@@ -10,8 +10,9 @@ import * as Haptics from 'expo-haptics';
 import type { DailyLogEntry, Item } from '../types';
 import { itemDisplayName } from '../lib/format';
 import { loadDailyLogs, saveDailyLogs } from '../lib/storage';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
 import { ScreenTitle } from './ScreenTitle';
+import { BrutalBox } from './Brutal';
 import { WearCalendar } from './stats/WearCalendar';
 import { CategoryBreakdown } from './stats/CategoryBreakdown';
 import { CapsuleInsights } from './stats/CapsuleInsights';
@@ -153,9 +154,8 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
     >
       <View style={styles.header}>
         <ScreenTitle
-          kicker={`Wear journal — ${totalWears} ${totalWears === 1 ? 'wear' : 'wears'} logged`}
           title="Journal"
-          marker={Math.min(totalWears, 89)}
+          sticker={`${totalWears} ${totalWears === 1 ? 'wear' : 'wears'}`}
         />
       </View>
 
@@ -173,20 +173,19 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
       />
 
       <View style={styles.summary}>
-        <Text style={styles.sectionKicker}>THE LEDGER</Text>
         <Text accessibilityRole="header" style={styles.summaryTitle}>At a glance</Text>
         <View style={styles.ledger}>
           {[
-            { label: 'Pieces', value: String(totalItems), note: 'on the rail' },
-            { label: 'Loved', value: String(favoriteCount), note: `${favoritePercent}% of archive` },
-            { label: 'Wears', value: String(totalWears), note: 'logged' },
-            { label: 'Looks', value: String(potentialLooks), note: 'possible' },
-          ].map(({ label, value, note }, index) => (
-            <View key={label} style={[styles.ledgerCell, index % 2 === 1 && styles.ledgerCellRight, index > 1 && styles.ledgerCellBottom]}>
-              <Text style={styles.summaryLabel}>{label.toUpperCase()}</Text>
+            { label: 'Pieces', value: String(totalItems), note: 'in your closet', bg: c.catTopsBg },
+            { label: 'Loved', value: String(favoriteCount), note: `${favoritePercent}% of closet`, bg: c.catBottomsBg },
+            { label: 'Wears', value: String(totalWears), note: 'logged so far', bg: c.catShoesBg },
+            { label: 'Looks', value: String(potentialLooks), note: 'possible combos', bg: c.catDressesBg },
+          ].map(({ label, value, note, bg }) => (
+            <BrutalBox key={label} background={bg} style={styles.ledgerCell} contentStyle={styles.ledgerFace}>
+              <Text style={styles.summaryLabel}>{label}</Text>
               <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
               <Text style={styles.summaryNote}>{note}</Text>
-            </View>
+            </BrutalBox>
           ))}
         </View>
       </View>
@@ -194,8 +193,7 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
       {/* Most Worn Pieces Spotlight (Below Calendar) */}
       {mostWornPieces.length > 0 && (
         <View style={styles.spotlightCard}>
-          <Text style={styles.sectionKicker}>ON REPEAT</Text>
-          <Text accessibilityRole="header" style={styles.summaryTitle}>Most worn</Text>
+          <Text accessibilityRole="header" style={styles.summaryTitle}>On repeat</Text>
 
           <ScrollView
             horizontal
@@ -206,7 +204,7 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
               <View key={piece.id} style={styles.stapleCard}>
                 <View style={styles.stapleImgWrap}>
                   <View style={styles.rankBadge}>
-                    <Text style={styles.rankBadgeText}>Nº {index + 1}</Text>
+                    <Text style={styles.rankBadgeText}>#{index + 1}</Text>
                   </View>
                   <Image
                     source={{ uri: piece.image }}
@@ -221,7 +219,7 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
 
                 <View style={styles.wearBadge}>
                   <Text style={styles.wearBadgeText}>
-                    {`${piece.effectiveWearCount} ${piece.effectiveWearCount === 1 ? 'wear' : 'wears'}`.toUpperCase()}
+                    {`${piece.effectiveWearCount} ${piece.effectiveWearCount === 1 ? 'wear' : 'wears'}`}
                   </Text>
                 </View>
               </View>
@@ -257,23 +255,15 @@ function makeStyles(c: Palette) {
       backgroundColor: c.surface,
     },
     scrollContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, width: '100%', maxWidth: 680, alignSelf: 'center' },
-    header: { paddingBottom: 14 },
+    header: { paddingBottom: 6 },
     summary: { marginBottom: 30 },
-    sectionKicker: { fontFamily: fonts.monoMedium, fontSize: 10, letterSpacing: 1.6, color: c.accent, marginBottom: 2 },
-    summaryTitle: { fontFamily: fonts.editorial, fontSize: 34, lineHeight: 40, color: c.onSurface, marginBottom: 10 },
-    ledger: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.onSurface,
-    },
-    ledgerCell: { width: '50%', paddingVertical: 14, paddingRight: 12 },
-    ledgerCellRight: { paddingLeft: 14, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: c.outline },
-    ledgerCellBottom: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.outline },
-    summaryLabel: { fontFamily: fonts.monoMedium, color: c.onSurfaceVariant, fontSize: 10, letterSpacing: 1.3 },
-    summaryValue: { fontFamily: fonts.editorial, color: c.onSurface, fontSize: 44, lineHeight: 50, fontVariant: ['tabular-nums'] },
-    summaryNote: { fontFamily: fonts.regular, color: c.onSurfaceVariant, fontSize: 12 },
+    summaryTitle: { fontFamily: fonts.extraBold, fontSize: 28, letterSpacing: -1.1, color: c.onSurface, marginBottom: 12 },
+    ledger: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
+    ledgerCell: { width: '50%', paddingRight: 10 },
+    ledgerFace: { paddingHorizontal: 14, paddingVertical: 12 },
+    summaryLabel: { fontFamily: fonts.bold, color: '#111111', fontSize: 13 },
+    summaryValue: { fontFamily: fonts.extraBold, color: '#111111', fontSize: 42, lineHeight: 46, letterSpacing: -1.6, fontVariant: ['tabular-nums'] },
+    summaryNote: { fontFamily: fonts.medium, color: '#3A3A3A', fontSize: 12 },
     spotlightCard: { marginBottom: 24 },
     spotlightScroll: {
       gap: 12,
@@ -285,8 +275,10 @@ function makeStyles(c: Palette) {
     stapleImgWrap: {
       width: '100%',
       height: 140,
-      backgroundColor: c.imageBg,
-      borderRadius: shapes.sm,
+      backgroundColor: c.catAccessoriesBg,
+      borderRadius: shapes.xl,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       alignItems: 'center',
       justifyContent: 'center',
       position: 'relative',
@@ -299,18 +291,23 @@ function makeStyles(c: Palette) {
       zIndex: 2,
     },
     rankBadgeText: {
-      fontFamily: fonts.monoMedium,
-      fontSize: 9.5,
-      letterSpacing: 0.8,
-      color: c.accent,
+      fontFamily: fonts.extraBold,
+      fontSize: 12,
+      color: '#111111',
+      backgroundColor: c.lime,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      borderRadius: shapes.sm,
+      paddingHorizontal: 6,
+      overflow: 'hidden',
     },
     stapleImg: {
       width: '85%',
       height: '85%',
     },
     stapleName: {
-      fontFamily: fonts.medium,
-      fontSize: 13,
+      fontFamily: fonts.extraBold,
+      fontSize: 13.5,
       color: c.onSurface,
       marginTop: 8,
     },
@@ -318,9 +315,8 @@ function makeStyles(c: Palette) {
       marginTop: 3,
     },
     wearBadgeText: {
-      fontFamily: fonts.mono,
-      fontSize: 9.5,
-      letterSpacing: 0.9,
+      fontFamily: fonts.medium,
+      fontSize: 12,
       color: c.onSurfaceVariant,
     },
   });

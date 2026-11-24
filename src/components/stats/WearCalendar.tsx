@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme, fonts, shapes, type Palette } from '../../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../../theme';
 import { itemDisplayName } from '../../lib/format';
 import type { DailyLogEntry, Item } from '../../types';
 import type { MonthDayCell } from './statsTypes';
@@ -110,7 +110,7 @@ export function WearCalendar({
             onPress={onGoToToday}
             style={({ pressed }) => [styles.todayPill, pressed && styles.pressed]}
           >
-            <Text style={styles.todayPillText}>TODAY</Text>
+            <Text style={styles.todayPillText}>Today</Text>
           </Pressable>
 
           <Pressable
@@ -184,7 +184,7 @@ export function WearCalendar({
                 <View
                   style={[
                     styles.wearDot,
-                    isSelected ? styles.wearDotSelected : { backgroundColor: c.accent },
+                    isSelected ? styles.wearDotSelected : { backgroundColor: c.onSurface },
                   ]}
                 />
               )}
@@ -229,10 +229,10 @@ export function WearCalendar({
                 <Ionicons
                   name={selectedLoggedPieces.length > 0 ? 'pencil' : 'add'}
                   size={14}
-                  color={c.onPrimary}
+                  color="#111111"
                 />
                 <Text style={styles.logOutfitBtnText}>
-                  {selectedLoggedPieces.length > 0 ? 'EDIT' : 'LOG OUTFIT'}
+                  {selectedLoggedPieces.length > 0 ? 'Edit' : 'Log outfit'}
                 </Text>
               </Pressable>
             )}
@@ -267,11 +267,13 @@ export function WearCalendar({
 function makeStyles(c: Palette) {
   return StyleSheet.create({
     calendarCard: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
-      paddingVertical: 12,
-      marginBottom: 23,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      borderRadius: shapes.xxl,
+      backgroundColor: c.cardBg,
+      paddingVertical: 14,
+      paddingHorizontal: 12,
+      marginBottom: 28,
     },
     monthHeaderRow: {
       flexDirection: 'row',
@@ -280,10 +282,10 @@ function makeStyles(c: Palette) {
       gap: 8,
       marginBottom: 12,
     },
-    monthTitle: { fontFamily: fonts.editorial, fontSize: 30, color: c.onSurface, flexShrink: 1 },
+    monthTitle: { fontFamily: fonts.extraBold, fontSize: 21, letterSpacing: -0.7, color: c.onSurface, flexShrink: 1 },
     navControls: { flexDirection: 'row', alignItems: 'center' },
     todayPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-    todayPillText: { fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.2, color: c.accent },
+    todayPillText: { fontFamily: fonts.extraBold, fontSize: 13, color: c.onSurface, textDecorationLine: 'underline' },
     arrowBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
     weekdayRow: {
       flexDirection: 'row',
@@ -294,9 +296,8 @@ function makeStyles(c: Palette) {
       marginBottom: 8,
     },
     weekdayText: {
-      fontFamily: fonts.monoMedium,
-      fontSize: 10,
-      letterSpacing: 1,
+      fontFamily: fonts.bold,
+      fontSize: 12,
       color: c.onSurfaceVariant,
       flex: 1,
       textAlign: 'center',
@@ -318,25 +319,25 @@ function makeStyles(c: Palette) {
       position: 'relative',
     },
     dayCellSelected: {
-      backgroundColor: c.primary,
+      backgroundColor: c.lime,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
     },
     dayCellToday: {
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: c.accent,
+      backgroundColor: c.pink,
     },
     dayNumText: {
-      fontFamily: fonts.mono,
+      fontFamily: fonts.semiBold,
       fontSize: 13,
       color: c.onSurface,
     },
     dayNumTextSelected: {
-      color: c.onPrimary,
-      fontFamily: fonts.monoMedium,
+      color: '#111111',
+      fontFamily: fonts.extraBold,
     },
     dayNumTextToday: {
-      color: c.accent,
-      fontFamily: fonts.monoMedium,
+      color: '#111111',
+      fontFamily: fonts.extraBold,
     },
     wearDot: {
       width: 4,
@@ -346,7 +347,7 @@ function makeStyles(c: Palette) {
       bottom: 4,
     },
     wearDotSelected: {
-      backgroundColor: c.accent,
+      backgroundColor: '#111111',
     },
     selectedDayBox: {
       marginTop: 14,
@@ -361,8 +362,8 @@ function makeStyles(c: Palette) {
     },
     selectedDayText: { flex: 1, paddingRight: 6 },
     selectedDayTitle: {
-      fontFamily: fonts.editorial,
-      fontSize: 24,
+      fontFamily: fonts.extraBold,
+      fontSize: 18,
       color: c.onSurface,
     },
     selectedDaySubtitle: {
@@ -379,7 +380,9 @@ function makeStyles(c: Palette) {
     clearDayBtn: {
       width: 44,
       height: 44,
-      borderRadius: shapes.sm,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       backgroundColor: c.errorContainer,
       alignItems: 'center',
       justifyContent: 'center',
@@ -390,14 +393,15 @@ function makeStyles(c: Palette) {
       gap: 5,
       paddingHorizontal: 14,
       minHeight: 44,
-      borderRadius: shapes.sm,
-      backgroundColor: c.primary,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.lime,
     },
     logOutfitBtnText: {
-      fontFamily: fonts.monoMedium,
-      fontSize: 11,
-      letterSpacing: 1.2,
-      color: c.onPrimary,
+      fontFamily: fonts.extraBold,
+      fontSize: 14,
+      color: '#111111',
     },
     loggedPiecesRow: {
       flexDirection: 'row',

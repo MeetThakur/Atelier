@@ -1,9 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme, useThemeMode, fonts, type Palette } from '../theme';
 import { ScreenTitle } from './ScreenTitle';
-import { StitchButton } from './StitchButton';
+import { BrutalButton, IconSquare } from './Brutal';
 
 type Props = {
   totalPieces: number | null;
@@ -20,50 +19,45 @@ export function Header({ totalPieces, searchActive, onToggleSearch, onOpenBackup
   const styles = makeStyles(c);
 
   const actions = [
-    { icon: searchActive ? 'close' : 'search-outline', label: searchActive ? 'Close search' : 'Search archive', onPress: onToggleSearch },
-    { icon: 'pricetag-outline', label: 'Manage categories', onPress: onManageCategories },
-    { icon: isDark ? 'sunny-outline' : 'moon-outline', label: isDark ? 'Switch to light mode' : 'Switch to dark mode', onPress: toggleTheme },
-    { icon: 'archive-outline', label: 'Wardrobe backup', onPress: onOpenBackup },
+    { icon: searchActive ? 'close' : 'search', label: searchActive ? 'Close search' : 'Search closet', onPress: onToggleSearch, active: searchActive },
+    { icon: 'pricetag-outline', label: 'Manage categories', onPress: onManageCategories, active: false },
+    { icon: isDark ? 'sunny-outline' : 'moon-outline', label: isDark ? 'Switch to light mode' : 'Switch to dark mode', onPress: toggleTheme, active: false },
+    { icon: 'cloud-download-outline', label: 'Wardrobe backup', onPress: onOpenBackup, active: false },
   ] as const;
   const hasPieces = totalPieces !== null && totalPieces > 0;
-  const count = String(totalPieces ?? 0).padStart(3, '0');
 
   return (
     <View>
       <View style={styles.masthead}>
-        <View style={styles.brand}>
-          <Text style={styles.wordmark}>Atelier</Text>
-          <View style={styles.dot} />
-        </View>
+        <Text style={styles.wordmark}>
+          atelier<Text style={styles.star}>*</Text>
+        </Text>
         <View style={styles.actions}>
-          {actions.filter((action, index) => action.onPress && (hasPieces || index !== 0)).map(({ icon, label, onPress }) => (
-            <Pressable
+          {actions.filter((action, index) => action.onPress && (hasPieces || index !== 0)).map(({ icon, label, onPress, active }) => (
+            <IconSquare
               key={label}
-              accessibilityLabel={label}
-              accessibilityRole="button"
+              icon={icon}
+              label={label}
+              active={active}
+              bordered={false}
               onPress={() => {
                 void Haptics.selectionAsync();
                 onPress?.();
               }}
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-            >
-              <Ionicons name={icon} size={20} color={c.onSurface} />
-            </Pressable>
+            />
           ))}
         </View>
       </View>
 
       {hasPieces && (
         <ScreenTitle
-          kicker={`Nº ${count} — The archive`}
-          title="Archive"
-          marker={totalPieces}
+          title="My closet"
+          sticker={`${totalPieces} ${totalPieces === 1 ? 'piece' : 'pieces'}!`}
           trailing={onAdd ? (
-            <StitchButton
+            <BrutalButton
               label="Add"
               icon="add"
               size="compact"
-              style={styles.add}
               onPress={() => {
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 onAdd();
@@ -79,22 +73,17 @@ export function Header({ totalPieces, searchActive, onToggleSearch, onOpenBackup
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     masthead: {
-      minHeight: 52,
+      minHeight: 54,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
     },
-    brand: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, flexShrink: 1 },
     wordmark: {
-      fontFamily: fonts.editorialItalic,
-      fontSize: 30,
-      letterSpacing: -0.4,
+      fontFamily: fonts.extraBold,
+      fontSize: 24,
+      letterSpacing: -0.8,
       color: c.onSurface,
-      includeFontPadding: false,
     },
-    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.accent, marginBottom: 7 },
-    actions: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },
-    iconButton: { width: 42, height: 44, alignItems: 'center', justifyContent: 'center' },
-    add: { marginBottom: 10 },
-    pressed: { opacity: 0.55 },
+    star: { color: c.accent },
+    actions: { flexDirection: 'row', alignItems: 'center', marginRight: -8 },
   });

@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme, fonts, shapes, type Palette } from '../../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../../theme';
 import type { Category, Item } from '../../types';
 import { itemDisplayName } from '../../lib/format';
 import { CategoryChips } from '../CategoryChips';
+import { categoryAppearance } from '../../lib/categories';
 
 type Props = {
   items: Item[];
@@ -36,10 +37,7 @@ export function PieceDrawer({ items, onAddPiece }: Props) {
         }}
         style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
       >
-        <View style={styles.titleRow}>
-          <View style={styles.thread} />
-          <Text style={styles.title}>THE RAIL — {filteredItems.length}</Text>
-        </View>
+        <Text style={styles.title}>Your closet <Text style={styles.titleCount}>{filteredItems.length}</Text></Text>
         <Ionicons name={expanded ? 'chevron-down' : 'chevron-up'} size={18} color={c.onSurfaceVariant} />
       </Pressable>
 
@@ -65,11 +63,13 @@ export function PieceDrawer({ items, onAddPiece }: Props) {
                 }}
                 style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
               >
-                <Image source={{ uri: item.image }} style={styles.image} resizeMode="contain" />
-                <View style={styles.addMark}>
-                  <Ionicons name="add" size={13} color={c.onPrimary} />
+                <View style={[styles.imageFrame, { backgroundColor: categoryAppearance(item.category, c).bg }]}>
+                  <Image source={{ uri: item.image }} style={styles.image} resizeMode="contain" />
                 </View>
-                <Text style={styles.name} numberOfLines={1}>{itemDisplayName(item).toUpperCase()}</Text>
+                <View style={styles.addMark}>
+                  <Ionicons name="add" size={14} color="#111111" />
+                </View>
+                <Text style={styles.name} numberOfLines={1}>{itemDisplayName(item)}</Text>
               </Pressable>
             )}
           />
@@ -81,27 +81,29 @@ export function PieceDrawer({ items, onAddPiece }: Props) {
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    drawer: { borderTopWidth: 1, borderColor: c.onSurface, backgroundColor: c.surface },
+    drawer: { backgroundColor: c.surface },
     toggle: { minHeight: 44, paddingHorizontal: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    thread: { width: 14, height: 2, backgroundColor: c.accent },
-    title: { fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.6, color: c.onSurface },
+    title: { fontFamily: fonts.extraBold, fontSize: 17, letterSpacing: -0.4, color: c.onSurface },
+    titleCount: { color: c.accent },
     categories: { marginHorizontal: 20 },
     tray: { gap: 10, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 9 },
-    tile: { width: 66 },
-    image: { width: '100%', height: 72, backgroundColor: c.imageBg, borderRadius: shapes.sm },
+    tile: { width: 76 },
+    image: { width: '100%', height: 64, borderRadius: shapes.lg - 2 },
+    imageFrame: { borderRadius: shapes.lg, borderWidth: brutal.border, borderColor: c.ink, padding: 4, overflow: 'hidden' },
     addMark: {
       position: 'absolute',
       right: 3,
       top: 3,
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      backgroundColor: c.primary,
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      backgroundColor: c.lime,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    name: { fontFamily: fonts.mono, fontSize: 8.5, letterSpacing: 0.4, color: c.onSurfaceVariant, marginTop: 5 },
+    name: { fontFamily: fonts.bold, fontSize: 11, color: c.onSurface, marginTop: 5 },
     emptyLabel: { fontFamily: fonts.regular, fontSize: 13, color: c.onSurfaceVariant, paddingVertical: 15 },
     pressed: { opacity: 0.65 },
   });

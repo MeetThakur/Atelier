@@ -233,7 +233,7 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
                       style={({ pressed }) => [
                         styles.categoryTile,
                         isSelected
-                          ? { backgroundColor: catColor.bg, borderColor: catColor.color }
+                          ? { backgroundColor: catColor.bg, borderColor: c.ink }
                           : styles.categoryTileUnselected,
                         pressed && styles.pressed,
                       ]}
@@ -241,13 +241,13 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
                       <Ionicons
                         name={catColor.icon}
                         size={18}
-                        color={isSelected ? catColor.color : c.onSurfaceVariant}
+                        color={isSelected ? '#111111' : c.onSurface}
                       />
                       <Text
                         style={[
                           styles.categoryTileText,
                           isSelected
-                            ? [styles.categoryTileTextSelected, { color: catColor.color }]
+                            ? styles.categoryTileTextSelected
                             : styles.categoryTileTextUnselected,
                         ]}
                       >
@@ -286,7 +286,7 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
                       <Ionicons
                         name={iconName}
                         size={15}
-                        color={isSelected ? c.onPrimaryContainer : c.onSurfaceVariant}
+                        color={isSelected ? '#111111' : c.onSurface}
                       />
                       <Text
                         style={[
@@ -324,7 +324,7 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
                 ]}
               >
                 {saving ? (
-                  <ActivityIndicator color={c.onPrimary} size="small" />
+                  <ActivityIndicator color="#111111" size="small" />
                 ) : (
                   <Text style={styles.saveButtonText}>
                     {hasPhotos && photoUris.length > 1
@@ -396,10 +396,10 @@ const makeStyles = (c: Palette) =>
     },
     sourceCard: {
       flex: 1,
-      backgroundColor: c.surfaceContainerHigh,
+      backgroundColor: c.cardBg,
       borderRadius: 2,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
+      borderWidth: 2,
+      borderColor: c.ink,
       paddingVertical: 14,
       paddingHorizontal: 12,
       alignItems: 'flex-start',
@@ -443,10 +443,10 @@ const makeStyles = (c: Palette) =>
       borderRadius: 14,
     },
     multiPhotoWrap: {
-      backgroundColor: c.surfaceContainerHigh,
+      backgroundColor: c.cardBg,
       borderRadius: shapes.lg,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      borderWidth: 2,
+      borderColor: c.ink,
       padding: 14,
     },
     multiPhotoHeader: {
@@ -494,19 +494,17 @@ const makeStyles = (c: Palette) =>
       marginBottom: 18,
     },
     fieldLabel: {
-      fontFamily: fonts.monoMedium,
-      color: c.onSurfaceVariant,
-      fontSize: 10.5,
-      letterSpacing: 1.4,
-      textTransform: 'uppercase',
+      fontFamily: fonts.extraBold,
+      color: c.onSurface,
+      fontSize: 15,
       marginBottom: 8,
     },
     textInput: {
       height: 52,
       borderRadius: shapes.md,
-      backgroundColor: c.surfaceContainerHigh,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      backgroundColor: c.cardBg,
+      borderWidth: 2,
+      borderColor: c.ink,
       paddingHorizontal: 16,
       fontFamily: fonts.medium,
       color: c.onSurface,
@@ -529,26 +527,26 @@ const makeStyles = (c: Palette) =>
       gap: 8,
       height: 44,
       borderRadius: shapes.md,
-      borderWidth: 1,
+      borderWidth: 2,
     },
     categoryTileSelected: {
-      backgroundColor: c.secondaryContainer,
-      borderColor: 'transparent',
+      backgroundColor: c.lime,
+      borderColor: c.ink,
     },
     categoryTileUnselected: {
-      backgroundColor: c.surfaceContainerHigh,
-      borderColor: c.outlineVariant,
+      backgroundColor: c.cardBg,
+      borderColor: c.ink,
     },
     categoryTileText: {
       fontSize: 13.5,
     },
     categoryTileTextSelected: {
       fontFamily: fonts.bold,
-      color: c.onSecondaryContainer,
+      color: '#111111',
     },
     categoryTileTextUnselected: {
       fontFamily: fonts.semiBold,
-      color: c.onSurfaceVariant,
+      color: c.onSurface,
     },
     formSection: {
       marginBottom: 22,
@@ -564,26 +562,26 @@ const makeStyles = (c: Palette) =>
       height: 38,
       paddingHorizontal: 12,
       borderRadius: shapes.full,
-      borderWidth: 1,
+      borderWidth: 2,
     },
     seasonChipSelected: {
-      backgroundColor: c.primaryContainer,
-      borderColor: 'transparent',
+      backgroundColor: c.lime,
+      borderColor: c.ink,
     },
     seasonChipUnselected: {
-      backgroundColor: c.surfaceContainerHigh,
-      borderColor: c.outlineVariant,
+      backgroundColor: c.cardBg,
+      borderColor: c.ink,
     },
     seasonChipText: {
       fontSize: 12.5,
     },
     seasonChipTextSelected: {
       fontFamily: fonts.bold,
-      color: c.onPrimaryContainer,
+      color: '#111111',
     },
     seasonChipTextUnselected: {
       fontFamily: fonts.medium,
-      color: c.onSurfaceVariant,
+      color: c.onSurface,
     },
     actionsRow: {
       flexDirection: 'row',
@@ -595,22 +593,22 @@ const makeStyles = (c: Palette) =>
       flex: 1,
       minHeight: 48,
       borderRadius: 2,
-      backgroundColor: c.surfaceContainerHigh,
+      backgroundColor: c.cardBg,
       alignItems: 'center',
       justifyContent: 'center',
     },
     cancelButtonText: {
-      fontFamily: fonts.monoMedium,
-      letterSpacing: 1.3,
-      textTransform: 'uppercase',
-      color: c.onSurfaceVariant,
-      fontSize: 12.5,
+      fontFamily: fonts.extraBold,
+      color: c.onSurface,
+      fontSize: 15,
     },
     saveButton: {
       flex: 1.6,
       minHeight: 48,
-      borderRadius: shapes.sm,
-      backgroundColor: c.primary,
+      borderRadius: shapes.lg,
+      borderWidth: 2,
+      borderColor: c.ink,
+      backgroundColor: c.lime,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -618,11 +616,9 @@ const makeStyles = (c: Palette) =>
       opacity: 0.38,
     },
     saveButtonText: {
-      fontFamily: fonts.monoMedium,
-      letterSpacing: 1.3,
-      textTransform: 'uppercase',
-      color: c.onPrimary,
-      fontSize: 12.5,
+      fontFamily: fonts.extraBold,
+      color: '#111111',
+      fontSize: 15.5,
     },
     pressed: {
       opacity: 0.75,

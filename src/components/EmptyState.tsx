@@ -1,10 +1,9 @@
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { AtelierMark } from './AtelierMark';
-import { StitchButton } from './StitchButton';
+import { BrutalButton, Sticker } from './Brutal';
 import { useEntranceMotion } from '../hooks/useMotion';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
 
 export type PhotoSource = 'camera' | 'library';
 
@@ -22,37 +21,31 @@ export function EmptyArchive({ selecting, onSelect, motionEnabled }: EmptyArchiv
   return (
     <Animated.View style={[styles.emptyArchive, entrance]}>
       <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.illustration}>
-        <View style={styles.sheet}>
-          <View style={styles.grain} />
-          <View style={styles.pattern}>
-            <View style={[styles.notch, styles.notchTop]} />
-            <View style={[styles.notch, styles.notchLeft]} />
-            <View style={[styles.notch, styles.notchRight]} />
-            <AtelierMark size={56} color={c.onSurface} />
-            <Text style={styles.patternLabel}>PIECE Nº 001</Text>
-          </View>
-          <View style={styles.scissors}>
-            <Ionicons name="cut-outline" size={18} color={c.accent} />
-          </View>
+        <View style={[styles.card, styles.backCard]} />
+        <View style={[styles.card, styles.midCard]} />
+        <View style={[styles.card, styles.frontCard]}>
+          <AtelierMark size={70} color="#111111" />
         </View>
+        <Sticker label="start here!" tone="paper" rotate={-10} style={styles.sticker} />
       </View>
 
-      <Text style={styles.kicker}>NOTHING ON THE RAIL — YET</Text>
-      <Text accessibilityRole="header" style={styles.title}>An empty atelier</Text>
-      <Text style={styles.subtitle}>Photograph a piece to begin your archive. Everything stays on this device.</Text>
+      <Text accessibilityRole="header" style={styles.title}>Your closet is empty</Text>
+      <Text style={styles.subtitle}>Snap your first piece and start styling. Everything stays on this phone.</Text>
 
       <View style={styles.actions}>
-        <StitchButton
+        <BrutalButton
           label="Take a photo"
-          icon="camera-outline"
+          icon="camera"
+          stretch
           busy={selecting === 'camera'}
           disabled={selecting !== null && selecting !== 'camera'}
           onPress={() => onSelect('camera')}
         />
-        <StitchButton
+        <BrutalButton
           label="Choose from library"
-          icon="images-outline"
-          variant="outline"
+          icon="images"
+          tone="paper"
+          stretch
           accessibilityHint="Choose up to eight photos"
           busy={selecting === 'library'}
           disabled={selecting !== null && selecting !== 'library'}
@@ -69,7 +62,6 @@ export function EmptyState({ onClear, noFavorites }: { onClear: () => void; noFa
 
   return (
     <View style={styles.noMatches}>
-      <Text style={styles.kicker}>{noFavorites ? 'NOTHING LOVED YET' : 'NO MATCH ON THE RAIL'}</Text>
       <Text accessibilityRole="header" style={styles.noMatchesTitle}>{noFavorites ? 'No favorites yet' : 'No matching pieces'}</Text>
       <Text style={styles.message}>{noFavorites ? 'Tap the heart on any piece to favorite it.' : 'Try a different search or clear your filters.'}</Text>
       <Pressable
@@ -80,7 +72,7 @@ export function EmptyState({ onClear, noFavorites }: { onClear: () => void; noFa
         }}
         style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
       >
-        <Text style={styles.resetLabel}>CLEAR FILTERS</Text>
+        <Text style={styles.resetLabel}>Clear filters</Text>
       </Pressable>
     </View>
   );
@@ -98,82 +90,62 @@ const makeStyles = (c: Palette) =>
       paddingTop: 24,
       paddingBottom: 36,
     },
-    illustration: { width: 220, height: 200, marginBottom: 28, alignItems: 'center', justifyContent: 'center' },
-    sheet: {
-      width: 190,
-      height: 190,
-      backgroundColor: c.surfaceContainerLow,
-      borderRadius: shapes.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-      transform: [{ rotate: '-4deg' }],
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
-    },
-    grain: {
+    illustration: { width: 240, height: 210, marginBottom: 26 },
+    card: {
       position: 'absolute',
-      left: 0,
-      right: 0,
-      top: 0,
-      bottom: 0,
-      borderRadius: shapes.sm,
-      borderWidth: 10,
-      borderColor: c.surfaceContainerLow,
-      backgroundColor: c.surface,
-      opacity: 0.6,
-    },
-    pattern: {
-      width: 124,
-      height: 140,
-      borderWidth: 1.5,
-      borderStyle: 'dashed',
-      borderColor: c.onSurface,
-      borderRadius: 3,
+      width: 128,
+      height: 150,
+      borderRadius: shapes.xl,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 10,
-      transform: [{ rotate: '7deg' }],
     },
-    notch: { position: 'absolute', width: 8, height: 8, backgroundColor: c.accent, transform: [{ rotate: '45deg' }] },
-    notchTop: { top: -5, alignSelf: 'center' },
-    notchLeft: { left: -5, top: 60 },
-    notchRight: { right: -5, top: 60 },
-    patternLabel: { fontFamily: fonts.mono, fontSize: 8.5, letterSpacing: 1.4, color: c.onSurfaceVariant },
-    scissors: {
-      position: 'absolute',
-      top: 18,
-      left: 16,
-      width: 30,
-      height: 30,
-      borderRadius: 15,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      transform: [{ rotate: '-30deg' }],
+    backCard: { left: 22, top: 30, backgroundColor: c.pink, transform: [{ rotate: '-12deg' }] },
+    midCard: { left: 92, top: 22, backgroundColor: c.catDressesBg, transform: [{ rotate: '10deg' }] },
+    frontCard: {
+      left: 56,
+      top: 34,
+      backgroundColor: c.lime,
+      transform: [{ rotate: '-2deg' }],
+      shadowColor: c.shadow,
+      shadowOffset: { width: 5, height: 5 },
+      shadowOpacity: 1,
+      shadowRadius: 0,
+      elevation: 0,
     },
-    kicker: { fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.6, color: c.accent, marginBottom: 8 },
+    sticker: { position: 'absolute', right: 0, top: 6 },
     title: {
-      fontFamily: fonts.editorial,
-      fontSize: 44,
-      letterSpacing: -0.8,
-      lineHeight: 48,
+      fontFamily: fonts.extraBold,
+      fontSize: 38,
+      letterSpacing: -1.8,
+      lineHeight: 40,
       textAlign: 'center',
       color: c.onSurface,
     },
     subtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 14.5,
+      fontFamily: fonts.medium,
+      fontSize: 15,
       lineHeight: 21,
       textAlign: 'center',
       color: c.onSurfaceVariant,
-      marginTop: 8,
+      marginTop: 10,
       maxWidth: 290,
     },
-    actions: { width: '100%', gap: 10, marginTop: 28 },
+    actions: { width: '100%', gap: 12, marginTop: 28 },
     noMatches: { alignItems: 'flex-start', paddingVertical: 36 },
-    noMatchesTitle: { fontFamily: fonts.editorial, fontSize: 36, lineHeight: 40, color: c.onSurface },
-    message: { fontFamily: fonts.regular, fontSize: 14, color: c.onSurfaceVariant, marginTop: 6 },
-    reset: { minHeight: 44, justifyContent: 'center', marginTop: 8, borderBottomWidth: 1, borderColor: c.accent, alignSelf: 'flex-start' },
-    resetLabel: { fontFamily: fonts.monoMedium, fontSize: 11.5, letterSpacing: 1.2, color: c.accent },
+    noMatchesTitle: { fontFamily: fonts.extraBold, fontSize: 30, letterSpacing: -1.2, color: c.onSurface },
+    message: { fontFamily: fonts.medium, fontSize: 14.5, color: c.onSurfaceVariant, marginTop: 6 },
+    reset: {
+      height: 40,
+      justifyContent: 'center',
+      marginTop: 14,
+      paddingHorizontal: 14,
+      borderRadius: shapes.full,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.lime,
+    },
+    resetLabel: { fontFamily: fonts.extraBold, fontSize: 14, color: '#111111' },
     pressed: { opacity: 0.7 },
   });

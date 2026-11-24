@@ -334,12 +334,14 @@ function makeStyles(c: Palette) {
       color: c.onSurface,
     },
     saveBtn: {
-      backgroundColor: c.primary,
+      backgroundColor: c.lime,
+      borderWidth: 2,
+      borderColor: c.ink,
     },
     saveBtnText: {
-      fontFamily: fonts.monoMedium, letterSpacing: 1.3, textTransform: 'uppercase',
-      fontSize: 11.5,
-      color: c.onPrimary,
+      fontFamily: fonts.extraBold,
+      fontSize: 14.5,
+      color: '#111111',
     },
     pressed: {
       opacity: 0.85,

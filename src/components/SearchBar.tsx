@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme, fonts, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
 
 type Props = {
   value: string;
@@ -13,13 +13,13 @@ export function SearchBar({ value, onChange }: Props) {
 
   return (
     <View style={styles.wrap}>
-      <Ionicons name="search-outline" size={17} color={c.onSurface} style={styles.icon} />
+      <Ionicons name="search" size={18} color={c.onSurface} style={styles.icon} />
       <TextInput
         autoFocus
         value={value}
         onChangeText={onChange}
         accessibilityLabel="Search wardrobe pieces"
-        placeholder="Search by name, category, season"
+        placeholder="Find a piece…"
         placeholderTextColor={c.onSurfaceVariant}
         style={styles.input}
         returnKeyType="search"
@@ -45,19 +45,21 @@ const makeStyles = (c: Palette) =>
     wrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      height: 46,
+      height: 48,
       gap: 10,
-      marginTop: 6,
-      paddingHorizontal: 2,
-      borderBottomWidth: 1,
-      borderColor: c.onSurface,
+      marginBottom: 12,
+      paddingHorizontal: 14,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
     },
     icon: {
       marginTop: 1,
     },
     input: {
       flex: 1,
-      fontFamily: fonts.regular,
+      fontFamily: fonts.medium,
       color: c.onSurface,
       fontSize: 15,
       height: '100%',

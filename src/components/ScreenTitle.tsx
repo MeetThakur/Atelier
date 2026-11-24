@@ -1,64 +1,52 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme, fonts, type Palette } from '../theme';
-import { Ruler } from './Ruler';
+import { Sticker } from './Brutal';
 
 type Props = {
-  kicker: string;
   title: string;
+  sticker?: string;
+  stickerTone?: 'pink' | 'lime';
   trailing?: ReactNode;
-  marker?: number | null;
   compact?: boolean;
 };
 
-export function ScreenTitle({ kicker, title, trailing, marker, compact }: Props) {
+export function ScreenTitle({ title, sticker, stickerTone = 'pink', trailing, compact }: Props) {
   const c = useTheme();
   const styles = makeStyles(c);
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.kickerRow}>
-        <View style={styles.thread} />
-        <Text style={styles.kicker} numberOfLines={1}>{kicker.toUpperCase()}</Text>
-      </View>
-      <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={[styles.title, compact && styles.compactTitle]} numberOfLines={1} adjustsFontSizeToFit>
+    <View style={styles.row}>
+      <View style={styles.titleWrap}>
+        <Text accessibilityRole="header" style={[styles.title, compact && styles.compact]} numberOfLines={1} adjustsFontSizeToFit>
           {title}
         </Text>
-        {trailing}
+        {sticker ? <Sticker label={sticker} tone={stickerTone} rotate={-7} style={styles.sticker} /> : null}
       </View>
-      <Ruler marker={marker} />
+      {trailing}
     </View>
   );
 }
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    wrap: { paddingTop: 14 },
-    kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    thread: { width: 14, height: 2, backgroundColor: c.accent },
-    kicker: {
-      fontFamily: fonts.monoMedium,
-      fontSize: 10.5,
-      letterSpacing: 1.6,
-      color: c.onSurfaceVariant,
-      flexShrink: 1,
-    },
-    titleRow: {
+    row: {
       flexDirection: 'row',
       alignItems: 'flex-end',
       justifyContent: 'space-between',
       gap: 12,
-      paddingBottom: 6,
+      paddingTop: 26,
+      paddingBottom: 16,
     },
+    titleWrap: { flexShrink: 1, paddingRight: 8 },
     title: {
-      flexShrink: 1,
-      fontFamily: fonts.editorial,
-      fontSize: 58,
-      lineHeight: 64,
-      letterSpacing: -1,
+      fontFamily: fonts.extraBold,
+      fontSize: 54,
+      lineHeight: 56,
+      letterSpacing: -2.6,
       color: c.onSurface,
       includeFontPadding: false,
     },
-    compactTitle: { fontSize: 46, lineHeight: 52 },
+    compact: { fontSize: 44, lineHeight: 48, letterSpacing: -2 },
+    sticker: { position: 'absolute', right: -22, top: -26 },
   });

@@ -56,12 +56,12 @@ export function FilterModal({ visible, onClose, selectedSeason, onSeasonChange, 
                   <Ionicons
                     name={season === 'All' ? 'grid-outline' : SEASON_ICONS[season]}
                     size={18}
-                    color={selected ? c.accent : c.onSurfaceVariant}
+                    color={selected ? "#111111" : c.onSurfaceVariant}
                   />
                   <Text style={[styles.optionText, selected && styles.selectedText]}>
                     {season === 'All' ? 'Any season' : formatSeason(season)}
                   </Text>
-                  {selected && <Ionicons name="checkmark" size={19} color={c.accent} />}
+                  {selected && <Ionicons name="checkmark" size={19} color="#111111" />}
                 </Pressable>
               );
             })}
@@ -97,7 +97,7 @@ const makeStyles = (c: Palette) =>
       maxHeight: '78%',
     },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
-    title: { fontFamily: fonts.editorial, color: c.onSurface, fontSize: 38, flexShrink: 1 },
+    title: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 32, letterSpacing: -1.3, flexShrink: 1 },
     close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     option: {
       minHeight: 48,
@@ -109,10 +109,10 @@ const makeStyles = (c: Palette) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderColor: c.outline,
     },
-    selected: {},
+    selected: { backgroundColor: c.lime, borderRadius: shapes.lg },
     optionText: { flex: 1, fontFamily: fonts.medium, color: c.onSurface, fontSize: 14 },
-    selectedText: { fontFamily: fonts.semiBold, color: c.onSurface },
-    apply: { minHeight: 52, marginTop: 16, borderRadius: shapes.sm, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' },
-    applyText: { fontFamily: fonts.monoMedium, letterSpacing: 1.3, textTransform: 'uppercase', color: c.onPrimary, fontSize: 12 },
+    selectedText: { fontFamily: fonts.extraBold, color: '#111111' },
+    apply: { minHeight: 52, marginTop: 16, borderRadius: shapes.lg, borderWidth: 2, borderColor: c.ink, backgroundColor: c.lime, alignItems: 'center', justifyContent: 'center' },
+    applyText: { fontFamily: fonts.extraBold, color: '#111111', fontSize: 15.5 },
     pressed: { opacity: 0.68 },
   });

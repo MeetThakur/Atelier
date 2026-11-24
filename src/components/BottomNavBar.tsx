@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppTab } from '../types';
-import { useTheme, fonts, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
 
 type Props = {
   activeTab: AppTab;
@@ -11,9 +11,9 @@ type Props = {
 };
 
 const tabs = [
-  { id: 'archive', label: 'Archive', icon: 'shirt-outline', activeIcon: 'shirt' },
-  { id: 'canvas', label: 'Studio', icon: 'cut-outline', activeIcon: 'cut' },
-  { id: 'stats', label: 'Journal', icon: 'book-outline', activeIcon: 'book' },
+  { id: 'archive', label: 'Closet', icon: 'shirt' },
+  { id: 'canvas', label: 'Studio', icon: 'color-palette' },
+  { id: 'stats', label: 'Journal', icon: 'calendar' },
 ] as const;
 
 export function BottomNavBar({ activeTab, onTabChange }: Props) {
@@ -22,8 +22,8 @@ export function BottomNavBar({ activeTab, onTabChange }: Props) {
   const styles = makeStyles(c);
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
-      {tabs.map(({ id, label, icon, activeIcon }) => {
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]} accessibilityRole="tablist">
+      {tabs.map(({ id, label, icon }) => {
         const selected = activeTab === id;
         return (
           <Pressable
@@ -35,11 +35,10 @@ export function BottomNavBar({ activeTab, onTabChange }: Props) {
               void Haptics.selectionAsync();
               onTabChange(id);
             }}
-            style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.tab, selected && styles.selected, pressed && styles.pressed]}
           >
-            <Ionicons name={selected ? activeIcon : icon} size={20} color={selected ? c.onSurface : c.onSurfaceVariant} />
-            <Text style={[styles.label, selected && styles.selectedLabel]}>{label.toUpperCase()}</Text>
-            <View style={[styles.marker, selected && styles.markerActive]} />
+            {selected && <Ionicons name={icon} size={16} color="#111111" />}
+            <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
           </Pressable>
         );
       })}
@@ -51,22 +50,28 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     bar: {
       flexDirection: 'row',
-      backgroundColor: c.surface,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderColor: c.onSurface,
-      paddingTop: 4,
+      alignItems: 'center',
+      justifyContent: 'space-around',
+      backgroundColor: c.cardBg,
+      borderTopWidth: brutal.border,
+      borderColor: c.ink,
+      paddingTop: 10,
+      paddingHorizontal: 12,
     },
     tab: {
-      flex: 1,
-      minHeight: 56,
+      minHeight: 44,
+      minWidth: 88,
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
-      paddingVertical: 6,
+      gap: 6,
+      paddingHorizontal: 14,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: 'transparent',
     },
-    marker: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
-    markerActive: { backgroundColor: c.accent },
-    label: { fontFamily: fonts.monoMedium, fontSize: 9.5, letterSpacing: 1.3, color: c.onSurfaceVariant },
-    selectedLabel: { color: c.onSurface },
+    selected: { backgroundColor: c.lime, borderColor: c.ink },
+    label: { fontFamily: fonts.bold, fontSize: 14.5, color: c.onSurfaceVariant },
+    selectedLabel: { fontFamily: fonts.extraBold, color: '#111111' },
     pressed: { opacity: 0.6 },
   });
