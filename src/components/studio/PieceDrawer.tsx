@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme, fonts, type Palette } from '../../theme';
+import { useTheme, fonts, shapes, type Palette } from '../../theme';
 import type { Category, Item } from '../../types';
 import { itemDisplayName } from '../../lib/format';
 import { CategoryChips } from '../CategoryChips';
@@ -36,7 +36,10 @@ export function PieceDrawer({ items, onAddPiece }: Props) {
         }}
         style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
       >
-        <Text style={styles.title}>Wardrobe tray</Text>
+        <View style={styles.titleRow}>
+          <View style={styles.thread} />
+          <Text style={styles.title}>THE RAIL — {filteredItems.length}</Text>
+        </View>
         <Ionicons name={expanded ? 'chevron-down' : 'chevron-up'} size={18} color={c.onSurfaceVariant} />
       </Pressable>
 
@@ -64,9 +67,9 @@ export function PieceDrawer({ items, onAddPiece }: Props) {
               >
                 <Image source={{ uri: item.image }} style={styles.image} resizeMode="contain" />
                 <View style={styles.addMark}>
-                  <Ionicons name="add" size={14} color={c.onAccent} />
+                  <Ionicons name="add" size={13} color={c.onPrimary} />
                 </View>
-                <Text style={styles.name} numberOfLines={1}>{itemDisplayName(item)}</Text>
+                <Text style={styles.name} numberOfLines={1}>{itemDisplayName(item).toUpperCase()}</Text>
               </Pressable>
             )}
           />
@@ -78,24 +81,27 @@ export function PieceDrawer({ items, onAddPiece }: Props) {
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    drawer: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.outline, backgroundColor: c.surface },
+    drawer: { borderTopWidth: 1, borderColor: c.onSurface, backgroundColor: c.surface },
     toggle: { minHeight: 44, paddingHorizontal: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { fontFamily: fonts.semiBold, fontSize: 14, color: c.onSurface },
-    categories: { marginHorizontal: 20, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.outline },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    thread: { width: 14, height: 2, backgroundColor: c.accent },
+    title: { fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.6, color: c.onSurface },
+    categories: { marginHorizontal: 20 },
     tray: { gap: 10, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 9 },
-    tile: { width: 73 },
-    image: { width: '100%', height: 61, backgroundColor: c.imageBg },
+    tile: { width: 66 },
+    image: { width: '100%', height: 72, backgroundColor: c.imageBg, borderRadius: shapes.sm },
     addMark: {
       position: 'absolute',
       right: 3,
       top: 3,
-      width: 19,
-      height: 19,
-      backgroundColor: c.accent,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: c.primary,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    name: { fontFamily: fonts.medium, fontSize: 10, color: c.onSurface, marginTop: 3 },
+    name: { fontFamily: fonts.mono, fontSize: 8.5, letterSpacing: 0.4, color: c.onSurfaceVariant, marginTop: 5 },
     emptyLabel: { fontFamily: fonts.regular, fontSize: 13, color: c.onSurfaceVariant, paddingVertical: 15 },
     pressed: { opacity: 0.65 },
   });

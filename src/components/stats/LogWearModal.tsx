@@ -269,8 +269,8 @@ function makeStyles(c: Palette) {
       position: 'relative',
     },
     pieceTileSelected: {
-      borderColor: c.gold,
-      backgroundColor: c.goldContainer,
+      borderColor: c.accent,
+      backgroundColor: c.accentContainer,
     },
     pieceImg: {
       width: '80%',
@@ -334,12 +334,12 @@ function makeStyles(c: Palette) {
       color: c.onSurface,
     },
     saveBtn: {
-      backgroundColor: c.accent,
+      backgroundColor: c.primary,
     },
     saveBtnText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 13,
-      color: c.onAccent,
+      fontFamily: fonts.monoMedium, letterSpacing: 1.3, textTransform: 'uppercase',
+      fontSize: 11.5,
+      color: c.onPrimary,
     },
     pressed: {
       opacity: 0.85,

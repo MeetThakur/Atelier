@@ -1,7 +1,8 @@
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { AtelierMark } from './AtelierMark';
+import { StitchButton } from './StitchButton';
 import { useEntranceMotion } from '../hooks/useMotion';
 import { useTheme, fonts, shapes, type Palette } from '../theme';
 
@@ -21,45 +22,42 @@ export function EmptyArchive({ selecting, onSelect, motionEnabled }: EmptyArchiv
   return (
     <Animated.View style={[styles.emptyArchive, entrance]}>
       <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.illustration}>
-        <View style={[styles.frame, styles.backFrame]} />
-        <View style={[styles.frame, styles.frontFrame]}>
-          <View style={[styles.corner, styles.topLeft]} />
-          <View style={[styles.corner, styles.topRight]} />
-          <View style={[styles.corner, styles.bottomLeft]} />
-          <View style={[styles.corner, styles.bottomRight]} />
-          <AtelierMark size={61} color={c.accent} />
+        <View style={styles.sheet}>
+          <View style={styles.grain} />
+          <View style={styles.pattern}>
+            <View style={[styles.notch, styles.notchTop]} />
+            <View style={[styles.notch, styles.notchLeft]} />
+            <View style={[styles.notch, styles.notchRight]} />
+            <AtelierMark size={56} color={c.onSurface} />
+            <Text style={styles.patternLabel}>PIECE Nº 001</Text>
+          </View>
+          <View style={styles.scissors}>
+            <Ionicons name="cut-outline" size={18} color={c.accent} />
+          </View>
         </View>
       </View>
 
-      <Text accessibilityRole="header" style={styles.title}>Add your first piece</Text>
+      <Text style={styles.kicker}>NOTHING ON THE RAIL — YET</Text>
+      <Text accessibilityRole="header" style={styles.title}>An empty atelier</Text>
+      <Text style={styles.subtitle}>Photograph a piece to begin your archive. Everything stays on this device.</Text>
 
       <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: selecting !== null, busy: selecting === 'camera' }}
-          disabled={selecting !== null}
+        <StitchButton
+          label="Take a photo"
+          icon="camera-outline"
+          busy={selecting === 'camera'}
+          disabled={selecting !== null && selecting !== 'camera'}
           onPress={() => onSelect('camera')}
-          style={({ pressed }) => [styles.button, styles.cameraButton, (pressed || selecting === 'camera') && styles.pressed, pressed && motionEnabled && styles.compress]}
-        >
-          {selecting === 'camera' ? <ActivityIndicator color={c.onAccent} /> : (
-            <Ionicons name="camera-outline" size={22} color={c.onAccent} />
-          )}
-          <Text style={styles.cameraLabel}>Take a photo</Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
+        />
+        <StitchButton
+          label="Choose from library"
+          icon="images-outline"
+          variant="outline"
           accessibilityHint="Choose up to eight photos"
-          accessibilityState={{ disabled: selecting !== null, busy: selecting === 'library' }}
-          disabled={selecting !== null}
+          busy={selecting === 'library'}
+          disabled={selecting !== null && selecting !== 'library'}
           onPress={() => onSelect('library')}
-          style={({ pressed }) => [styles.button, styles.libraryButton, (pressed || selecting === 'library') && styles.pressed, pressed && motionEnabled && styles.compress]}
-        >
-          {selecting === 'library' ? <ActivityIndicator color={c.onSurface} /> : (
-            <Ionicons name="images-outline" size={21} color={c.onSurface} />
-          )}
-          <Text style={styles.libraryLabel}>Choose from library</Text>
-        </Pressable>
+        />
       </View>
     </Animated.View>
   );
@@ -71,6 +69,7 @@ export function EmptyState({ onClear, noFavorites }: { onClear: () => void; noFa
 
   return (
     <View style={styles.noMatches}>
+      <Text style={styles.kicker}>{noFavorites ? 'NOTHING LOVED YET' : 'NO MATCH ON THE RAIL'}</Text>
       <Text accessibilityRole="header" style={styles.noMatchesTitle}>{noFavorites ? 'No favorites yet' : 'No matching pieces'}</Text>
       <Text style={styles.message}>{noFavorites ? 'Tap the heart on any piece to favorite it.' : 'Try a different search or clear your filters.'}</Text>
       <Pressable
@@ -81,7 +80,7 @@ export function EmptyState({ onClear, noFavorites }: { onClear: () => void; noFa
         }}
         style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
       >
-        <Text style={styles.resetLabel}>Clear filters</Text>
+        <Text style={styles.resetLabel}>CLEAR FILTERS</Text>
       </Pressable>
     </View>
   );
@@ -95,61 +94,86 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       alignSelf: 'center',
       width: '100%',
-      maxWidth: 340,
+      maxWidth: 360,
       paddingTop: 24,
       paddingBottom: 36,
     },
-    illustration: { width: 198, height: 167, marginBottom: 26 },
-    frame: {
-      position: 'absolute',
-      width: 112,
-      height: 132,
-      borderRadius: shapes.lg,
-      borderWidth: 1,
-      borderColor: c.outline,
-    },
-    backFrame: { left: 33, top: 17, transform: [{ rotate: '-14deg' }], backgroundColor: c.imageBg },
-    frontFrame: {
-      left: 65,
-      top: 14,
-      transform: [{ rotate: '9deg' }],
-      backgroundColor: c.accentContainer,
+    illustration: { width: 220, height: 200, marginBottom: 28, alignItems: 'center', justifyContent: 'center' },
+    sheet: {
+      width: 190,
+      height: 190,
+      backgroundColor: c.surfaceContainerLow,
+      borderRadius: shapes.sm,
       alignItems: 'center',
       justifyContent: 'center',
+      transform: [{ rotate: '-4deg' }],
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
     },
-    corner: { position: 'absolute', width: 13, height: 13, borderColor: c.accent },
-    topLeft: { left: 12, top: 12, borderTopWidth: 1, borderLeftWidth: 1 },
-    topRight: { right: 12, top: 12, borderTopWidth: 1, borderRightWidth: 1 },
-    bottomLeft: { left: 12, bottom: 12, borderBottomWidth: 1, borderLeftWidth: 1 },
-    bottomRight: { right: 12, bottom: 12, borderBottomWidth: 1, borderRightWidth: 1 },
+    grain: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      borderRadius: shapes.sm,
+      borderWidth: 10,
+      borderColor: c.surfaceContainerLow,
+      backgroundColor: c.surface,
+      opacity: 0.6,
+    },
+    pattern: {
+      width: 124,
+      height: 140,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: c.onSurface,
+      borderRadius: 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      transform: [{ rotate: '7deg' }],
+    },
+    notch: { position: 'absolute', width: 8, height: 8, backgroundColor: c.accent, transform: [{ rotate: '45deg' }] },
+    notchTop: { top: -5, alignSelf: 'center' },
+    notchLeft: { left: -5, top: 60 },
+    notchRight: { right: -5, top: 60 },
+    patternLabel: { fontFamily: fonts.mono, fontSize: 8.5, letterSpacing: 1.4, color: c.onSurfaceVariant },
+    scissors: {
+      position: 'absolute',
+      top: 18,
+      left: 16,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      transform: [{ rotate: '-30deg' }],
+    },
+    kicker: { fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.6, color: c.accent, marginBottom: 8 },
     title: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 30,
-      letterSpacing: -0.65,
-      lineHeight: 37,
+      fontFamily: fonts.editorial,
+      fontSize: 44,
+      letterSpacing: -0.8,
+      lineHeight: 48,
       textAlign: 'center',
       color: c.onSurface,
     },
-    actions: { width: '100%', gap: 10, marginTop: 22 },
-    button: {
-      minHeight: 54,
-      borderRadius: shapes.lg,
-      paddingVertical: 12,
-      paddingHorizontal: 16,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 9,
+    subtitle: {
+      fontFamily: fonts.regular,
+      fontSize: 14.5,
+      lineHeight: 21,
+      textAlign: 'center',
+      color: c.onSurfaceVariant,
+      marginTop: 8,
+      maxWidth: 290,
     },
-    cameraButton: { backgroundColor: c.accent },
-    libraryButton: { borderWidth: 1, borderColor: c.outline },
-    cameraLabel: { fontFamily: fonts.semiBold, fontSize: 15, color: c.onAccent, flexShrink: 1 },
-    libraryLabel: { fontFamily: fonts.semiBold, fontSize: 15, color: c.onSurface, flexShrink: 1 },
-    noMatches: { alignItems: 'flex-start', paddingVertical: 30 },
-    noMatchesTitle: { fontFamily: fonts.displaySemiBold, fontSize: 24, color: c.onSurface },
-    message: { fontFamily: fonts.regular, fontSize: 14, color: c.onSurfaceVariant, marginTop: 5 },
-    reset: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
-    resetLabel: { fontFamily: fonts.semiBold, fontSize: 14, color: c.accent },
+    actions: { width: '100%', gap: 10, marginTop: 28 },
+    noMatches: { alignItems: 'flex-start', paddingVertical: 36 },
+    noMatchesTitle: { fontFamily: fonts.editorial, fontSize: 36, lineHeight: 40, color: c.onSurface },
+    message: { fontFamily: fonts.regular, fontSize: 14, color: c.onSurfaceVariant, marginTop: 6 },
+    reset: { minHeight: 44, justifyContent: 'center', marginTop: 8, borderBottomWidth: 1, borderColor: c.accent, alignSelf: 'flex-start' },
+    resetLabel: { fontFamily: fonts.monoMedium, fontSize: 11.5, letterSpacing: 1.2, color: c.accent },
     pressed: { opacity: 0.7 },
-    compress: { transform: [{ scale: 0.98 }] },
   });

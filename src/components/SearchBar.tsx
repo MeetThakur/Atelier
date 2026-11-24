@@ -13,13 +13,13 @@ export function SearchBar({ value, onChange }: Props) {
 
   return (
     <View style={styles.wrap}>
-      <Ionicons name="search-outline" size={18} color={c.onSurfaceVariant} style={styles.icon} />
+      <Ionicons name="search-outline" size={17} color={c.onSurface} style={styles.icon} />
       <TextInput
         autoFocus
         value={value}
         onChangeText={onChange}
         accessibilityLabel="Search wardrobe pieces"
-        placeholder="Name, category or season"
+        placeholder="Search by name, category, season"
         placeholderTextColor={c.onSurfaceVariant}
         style={styles.input}
         returnKeyType="search"
@@ -45,23 +45,21 @@ const makeStyles = (c: Palette) =>
     wrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: c.surfaceContainerLow,
-      borderRadius: 2,
-      height: 48,
-      paddingHorizontal: 16,
+      height: 46,
       gap: 10,
-      marginBottom: 8,
-      borderWidth: 1,
-      borderColor: c.outline,
+      marginTop: 6,
+      paddingHorizontal: 2,
+      borderBottomWidth: 1,
+      borderColor: c.onSurface,
     },
     icon: {
       marginTop: 1,
     },
     input: {
       flex: 1,
-      fontFamily: fonts.medium,
+      fontFamily: fonts.regular,
       color: c.onSurface,
-      fontSize: 14.5,
+      fontSize: 15,
       height: '100%',
     },
     clearButton: {

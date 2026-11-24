@@ -11,9 +11,9 @@ type Props = {
 };
 
 const tabs = [
-  { id: 'archive', label: 'Archive', icon: 'albums-outline' },
-  { id: 'canvas', label: 'Studio', icon: 'cut-outline' },
-  { id: 'stats', label: 'Stats', icon: 'calendar-outline' },
+  { id: 'archive', label: 'Archive', icon: 'shirt-outline', activeIcon: 'shirt' },
+  { id: 'canvas', label: 'Studio', icon: 'cut-outline', activeIcon: 'cut' },
+  { id: 'stats', label: 'Journal', icon: 'book-outline', activeIcon: 'book' },
 ] as const;
 
 export function BottomNavBar({ activeTab, onTabChange }: Props) {
@@ -23,7 +23,7 @@ export function BottomNavBar({ activeTab, onTabChange }: Props) {
 
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
-      {tabs.map(({ id, label, icon }) => {
+      {tabs.map(({ id, label, icon, activeIcon }) => {
         const selected = activeTab === id;
         return (
           <Pressable
@@ -37,9 +37,9 @@ export function BottomNavBar({ activeTab, onTabChange }: Props) {
             }}
             style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
           >
-            {selected && <View style={styles.marker} />}
-            <Ionicons name={icon} size={20} color={selected ? c.accent : c.onSurfaceVariant} />
-            <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
+            <Ionicons name={selected ? activeIcon : icon} size={20} color={selected ? c.onSurface : c.onSurfaceVariant} />
+            <Text style={[styles.label, selected && styles.selectedLabel]}>{label.toUpperCase()}</Text>
+            <View style={[styles.marker, selected && styles.markerActive]} />
           </Pressable>
         );
       })}
@@ -53,18 +53,20 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       backgroundColor: c.surface,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
+      borderColor: c.onSurface,
+      paddingTop: 4,
     },
     tab: {
       flex: 1,
-      minHeight: 54,
+      minHeight: 56,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 3,
-      paddingVertical: 7,
+      gap: 4,
+      paddingVertical: 6,
     },
-    marker: { position: 'absolute', top: 0, width: 24, height: 2, backgroundColor: c.accent },
-    label: { fontFamily: fonts.medium, fontSize: 11, color: c.onSurfaceVariant },
-    selectedLabel: { fontFamily: fonts.bold, color: c.accent },
+    marker: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
+    markerActive: { backgroundColor: c.accent },
+    label: { fontFamily: fonts.monoMedium, fontSize: 9.5, letterSpacing: 1.3, color: c.onSurfaceVariant },
+    selectedLabel: { color: c.onSurface },
     pressed: { opacity: 0.6 },
   });

@@ -324,7 +324,7 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
                 ]}
               >
                 {saving ? (
-                  <ActivityIndicator color={c.onAccent} size="small" />
+                  <ActivityIndicator color={c.onPrimary} size="small" />
                 ) : (
                   <Text style={styles.saveButtonText}>
                     {hasPhotos && photoUris.length > 1
@@ -494,10 +494,11 @@ const makeStyles = (c: Palette) =>
       marginBottom: 18,
     },
     fieldLabel: {
-      fontFamily: fonts.semiBold,
-      color: c.onSurface,
-      fontSize: 13,
-      letterSpacing: 1.1,
+      fontFamily: fonts.monoMedium,
+      color: c.onSurfaceVariant,
+      fontSize: 10.5,
+      letterSpacing: 1.4,
+      textTransform: 'uppercase',
       marginBottom: 8,
     },
     textInput: {
@@ -599,15 +600,17 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'center',
     },
     cancelButtonText: {
-      fontFamily: fonts.bold,
+      fontFamily: fonts.monoMedium,
+      letterSpacing: 1.3,
+      textTransform: 'uppercase',
       color: c.onSurfaceVariant,
-      fontSize: 14,
+      fontSize: 12.5,
     },
     saveButton: {
       flex: 1.6,
       minHeight: 48,
-      borderRadius: 2,
-      backgroundColor: c.accent,
+      borderRadius: shapes.sm,
+      backgroundColor: c.primary,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -615,9 +618,11 @@ const makeStyles = (c: Palette) =>
       opacity: 0.38,
     },
     saveButtonText: {
-      fontFamily: fonts.bold,
-      color: c.onAccent,
-      fontSize: 14.5,
+      fontFamily: fonts.monoMedium,
+      letterSpacing: 1.3,
+      textTransform: 'uppercase',
+      color: c.onPrimary,
+      fontSize: 12.5,
     },
     pressed: {
       opacity: 0.75,

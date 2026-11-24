@@ -1,8 +1,6 @@
-import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useTheme, fonts, shapes, type Palette } from '../../theme';
-import { seasons, SEASON_ICONS } from '../../constants';
+import { useTheme, fonts, type Palette } from '../../theme';
+import { seasons } from '../../constants';
 import { categoryAppearance, useWardrobeCategories } from '../../lib/categories';
 import type { Item, Season } from '../../types';
 
@@ -36,90 +34,48 @@ export function CategoryBreakdown({ items }: Props) {
   }
 
   const SEASON_COLORS: Record<Season, { color: string; bg: string }> = {
-    'All-Season': { color: c.gold, bg: c.goldContainer },
+    'All-Season': { color: c.onSurfaceVariant, bg: c.surfaceVariant },
     Spring: { color: c.seasonSpring, bg: c.seasonSpringBg },
     Summer: { color: c.seasonSummer, bg: c.seasonSummerBg },
     Fall: { color: c.seasonFall, bg: c.seasonFallBg },
     Winter: { color: c.seasonWinter, bg: c.seasonWinterBg },
   };
 
+  const renderRow = (key: string, label: string, count: number, color: string) => {
+    const percent = total > 0 ? (count / total) * 100 : 0;
+    return (
+      <View key={key} style={styles.row}>
+        <View style={styles.rowHead}>
+          <View style={[styles.swatch, { backgroundColor: color }]} />
+          <Text style={styles.rowName} numberOfLines={1}>{label.toUpperCase()}</Text>
+          <Text style={styles.rowCount}>{String(count).padStart(2, '0')}</Text>
+          <Text style={styles.rowPercent}>{`${Math.round(percent)}%`.padStart(4, ' ')}</Text>
+        </View>
+        <View style={styles.tape}>
+          {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((tick) => (
+            <View key={tick} style={[styles.tapeTick, { left: `${tick}%` }, tick === 50 && styles.tapeTickMid]} />
+          ))}
+          <View style={[styles.tapeFill, { width: `${percent}%`, backgroundColor: color }]} />
+        </View>
+      </View>
+    );
+  };
+
   return (
     <View style={styles.container}>
-      {/* Category Breakdown Section */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Category distribution</Text>
-        <Text style={styles.cardSubtitle}>Wardrobe balance across piece types</Text>
-
-        <View style={styles.categoryList}>
-          {clothingCategories.map((cat) => {
-            const count = categoryCounts.get(cat) ?? 0;
-            const percent = total > 0 ? (count / total) * 100 : 0;
-            const colors = categoryAppearance(cat, c);
-
-            return (
-              <View key={cat} style={styles.categoryRow}>
-                <View style={[styles.catIconWrap, { backgroundColor: colors.bg }]}>
-                  <Ionicons name={colors.icon} size={16} color={colors.color} />
-                </View>
-
-                <View style={styles.catInfoCol}>
-                  <View style={styles.catNameRow}>
-                    <Text style={styles.catName}>{cat}</Text>
-                    <Text style={styles.catCount}>
-                      {count} {count === 1 ? 'piece' : 'pieces'} ({Math.round(percent)}%)
-                    </Text>
-                  </View>
-
-                  <View style={styles.progressBarTrack}>
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        { width: `${percent}%`, backgroundColor: colors.color },
-                      ]}
-                    />
-                  </View>
-                </View>
-              </View>
-            );
-          })}
+      <View style={styles.section}>
+        <Text style={styles.kicker}>CUT BY CATEGORY</Text>
+        <Text accessibilityRole="header" style={styles.title}>Balance</Text>
+        <View style={styles.list}>
+          {clothingCategories.map((cat) => renderRow(cat, cat, categoryCounts.get(cat) ?? 0, categoryAppearance(cat, c).color))}
         </View>
       </View>
 
-      {/* Season Density Section */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Seasonal Breakdown</Text>
-        <Text style={styles.cardSubtitle}>Distribution across climate rotations</Text>
-
-        <View style={styles.seasonList}>
-          {seasons.map((s) => {
-            const count = seasonCounts[s];
-            const percent = total > 0 ? (count / total) * 100 : 0;
-            const colors = SEASON_COLORS[s];
-
-            return (
-              <View key={s} style={styles.seasonRow}>
-                <View style={[styles.seasonIconWrap, { backgroundColor: colors.bg }]}>
-                  <Ionicons name={SEASON_ICONS[s]} size={15} color={colors.color} />
-                </View>
-
-                <View style={styles.seasonInfoCol}>
-                  <View style={styles.seasonNameRow}>
-                    <Text style={styles.seasonName}>{s}</Text>
-                    <Text style={styles.seasonCount}>{count} pcs</Text>
-                  </View>
-
-                  <View style={styles.progressBarTrack}>
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        { width: `${percent}%`, backgroundColor: colors.color },
-                      ]}
-                    />
-                  </View>
-                </View>
-              </View>
-            );
-          })}
+      <View style={styles.section}>
+        <Text style={styles.kicker}>CUT BY SEASON</Text>
+        <Text accessibilityRole="header" style={styles.title}>Rotation</Text>
+        <View style={styles.list}>
+          {seasons.map((s) => renderRow(s, s, seasonCounts[s], SEASON_COLORS[s].color))}
         </View>
       </View>
     </View>
@@ -128,106 +84,20 @@ export function CategoryBreakdown({ items }: Props) {
 
 function makeStyles(c: Palette) {
   return StyleSheet.create({
-    container: {
-      gap: 16,
-      marginBottom: 24,
-    },
-    card: {
-      backgroundColor: c.surfaceContainer,
-      borderRadius: shapes.xl,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-    },
-    cardTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 18,
-      color: c.onSurface,
-    },
-    cardSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 12,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
-      marginBottom: 16,
-    },
-    categoryList: {
-      gap: 14,
-    },
-    categoryRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-    },
-    catIconWrap: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    catInfoCol: {
-      flex: 1,
-    },
-    catNameRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 6,
-    },
-    catName: {
-      fontFamily: fonts.semiBold,
-      fontSize: 13,
-      color: c.onSurface,
-    },
-    catCount: {
-      fontFamily: fonts.regular,
-      fontSize: 12,
-      color: c.onSurfaceVariant,
-    },
-    progressBarTrack: {
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: c.surfaceVariant,
-      overflow: 'hidden',
-    },
-    progressBarFill: {
-      height: '100%',
-      borderRadius: 3,
-    },
-    seasonList: {
-      gap: 12,
-    },
-    seasonRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-    },
-    seasonIconWrap: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    seasonInfoCol: {
-      flex: 1,
-    },
-    seasonNameRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 6,
-    },
-    seasonName: {
-      fontFamily: fonts.medium,
-      fontSize: 13,
-      color: c.onSurface,
-    },
-    seasonCount: {
-      fontFamily: fonts.regular,
-      fontSize: 12,
-      color: c.onSurfaceVariant,
-    },
+    container: { gap: 30, marginBottom: 30 },
+    section: {},
+    kicker: { fontFamily: fonts.monoMedium, fontSize: 10, letterSpacing: 1.6, color: c.accent, marginBottom: 2 },
+    title: { fontFamily: fonts.editorial, fontSize: 34, lineHeight: 40, color: c.onSurface, marginBottom: 8 },
+    list: { borderTopWidth: 1, borderColor: c.onSurface },
+    row: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.outline, gap: 9 },
+    rowHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    swatch: { width: 8, height: 8, borderRadius: 1 },
+    rowName: { flex: 1, fontFamily: fonts.monoMedium, fontSize: 11, letterSpacing: 1.1, color: c.onSurface },
+    rowCount: { fontFamily: fonts.editorial, fontSize: 20, lineHeight: 22, color: c.onSurface },
+    rowPercent: { width: 38, textAlign: 'right', fontFamily: fonts.mono, fontSize: 10.5, color: c.onSurfaceVariant },
+    tape: { height: 6, backgroundColor: c.surfaceVariant, borderRadius: 1, overflow: 'hidden' },
+    tapeTick: { position: 'absolute', top: 0, width: StyleSheet.hairlineWidth, height: 3, backgroundColor: c.outline },
+    tapeTickMid: { height: 6 },
+    tapeFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   });
 }

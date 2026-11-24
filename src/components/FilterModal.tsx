@@ -97,7 +97,7 @@ const makeStyles = (c: Palette) =>
       maxHeight: '78%',
     },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
-    title: { fontFamily: fonts.editorial, color: c.onSurface, fontSize: 36, flexShrink: 1 },
+    title: { fontFamily: fonts.editorial, color: c.onSurface, fontSize: 38, flexShrink: 1 },
     close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     option: {
       minHeight: 48,
@@ -109,10 +109,10 @@ const makeStyles = (c: Palette) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderColor: c.outline,
     },
-    selected: { backgroundColor: c.accentContainer },
+    selected: {},
     optionText: { flex: 1, fontFamily: fonts.medium, color: c.onSurface, fontSize: 14 },
-    selectedText: { fontFamily: fonts.semiBold, color: c.accent },
-    apply: { minHeight: 46, marginTop: 14, borderRadius: 2, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
-    applyText: { fontFamily: fonts.semiBold, color: c.onAccent, fontSize: 14 },
+    selectedText: { fontFamily: fonts.semiBold, color: c.onSurface },
+    apply: { minHeight: 52, marginTop: 16, borderRadius: shapes.sm, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' },
+    applyText: { fontFamily: fonts.monoMedium, letterSpacing: 1.3, textTransform: 'uppercase', color: c.onPrimary, fontSize: 12 },
     pressed: { opacity: 0.68 },
   });

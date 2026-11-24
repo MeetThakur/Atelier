@@ -20,6 +20,7 @@ import * as Sharing from 'expo-sharing';
 import type { Item, SavedOutfit } from '../types';
 import { loadOutfits, saveOutfits } from '../lib/storage';
 import { useEntranceMotion } from '../hooks/useMotion';
+import { ScreenTitle } from './ScreenTitle';
 import { useTheme, useThemeMode, fonts, shapes, type Palette } from '../theme';
 import type { CanvasBackdrop, CanvasPieceData } from './studio/canvasTypes';
 import {
@@ -354,18 +355,25 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.headerTitle}>Studio</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            void Haptics.selectionAsync();
-            setShowSavedModal(true);
-          }}
-          style={({ pressed }) => [styles.lookbookButton, pressed && styles.pressed]}
-        >
-          <Ionicons name="bookmark-outline" size={17} color={c.accent} />
-          <Text style={styles.lookbookLabel}>Saved looks</Text>
-        </Pressable>
+        <ScreenTitle
+          compact
+          kicker={canvasPieces.length === 0 ? 'The studio — an empty board' : `The studio — ${canvasPieces.length} on the board`}
+          title="Studio"
+          marker={canvasPieces.length > 0 ? canvasPieces.length * 10 : null}
+          trailing={(
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setShowSavedModal(true);
+              }}
+              style={({ pressed }) => [styles.lookbookButton, pressed && styles.pressed]}
+            >
+              <Ionicons name="bookmark-outline" size={15} color={c.onSurface} />
+              <Text style={styles.lookbookLabel}>LOOKBOOK</Text>
+            </Pressable>
+          )}
+        />
       </View>
 
       <View style={styles.toolbar}>
@@ -415,6 +423,7 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
         {canvasPieces.length === 0 ? (
           <View style={styles.emptyCanvasNotice}>
             <View style={styles.emptyFrame}>
+              <Text style={styles.emptyKicker}>BOARD Nº 01</Text>
               <Text style={styles.emptyCanvasTitle}>Build a look</Text>
               <Text style={styles.emptyCanvasSubtitle}>
                 {items.length > 0 ? 'Tap a piece below to place it on the board.' : 'Add a wardrobe piece to start styling.'}
@@ -425,8 +434,8 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
                   onPress={onAddToArchive}
                   style={({ pressed }) => [styles.lookbookButton, pressed && styles.pressed]}
                 >
-                  <Text style={styles.lookbookLabel}>Add a piece</Text>
-                  <Ionicons name="arrow-forward" size={16} color={c.accent} />
+                  <Text style={[styles.lookbookLabel, styles.threadLabel]}>ADD A PIECE</Text>
+                  <Ionicons name="arrow-forward" size={15} color={c.accent} />
                 </Pressable>
               )}
             </View>
@@ -628,9 +637,9 @@ function StudioTool({ label, icon, onPress, disabled, busy }: StudioToolProps) {
       {busy ? (
         <ActivityIndicator size="small" color={c.accent} />
       ) : (
-        <Ionicons name={icon} size={19} color={c.onSurface} />
+        <Ionicons name={icon} size={18} color={c.onSurface} />
       )}
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label}>{label.toUpperCase()}</Text>
     </Pressable>
   );
 }
@@ -638,7 +647,7 @@ function StudioTool({ label, icon, onPress, disabled, busy }: StudioToolProps) {
 const makeToolStyles = (c: Palette) =>
   StyleSheet.create({
     tool: { flex: 1, minHeight: 51, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 5 },
-    label: { fontFamily: fonts.medium, color: c.onSurface, fontSize: 11, textAlign: 'center' },
+    label: { fontFamily: fonts.monoMedium, color: c.onSurface, fontSize: 9.5, letterSpacing: 1.1, textAlign: 'center' },
     muted: { opacity: 0.55 },
   });
 
@@ -649,26 +658,25 @@ function makeStyles(c: Palette) {
       backgroundColor: c.surface,
     },
     header: {
+      paddingHorizontal: 20,
+    },
+    lookbookButton: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      paddingTop: 8,
-      paddingBottom: 4,
       gap: 6,
+      minHeight: 40,
+      paddingHorizontal: 12,
+      marginBottom: 8,
+      borderRadius: shapes.sm,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.onSurface,
     },
-    headerTitle: {
-      fontFamily: fonts.editorial,
-      fontSize: 55,
-      color: c.onSurface,
-      includeFontPadding: false,
-    },
-    lookbookButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 8 },
-    lookbookLabel: { fontFamily: fonts.semiBold, fontSize: 13, color: c.accent },
+    lookbookLabel: { fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.2, color: c.onSurface },
+    threadLabel: { color: c.accent },
     toolbar: {
       flexDirection: 'row',
       marginHorizontal: 20,
-      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: c.outline,
     },
     canvasBoard: { flex: 1, position: 'relative', overflow: 'hidden' },
@@ -682,17 +690,19 @@ function makeStyles(c: Palette) {
       paddingVertical: 10,
     },
     emptyFrame: {
-      backgroundColor: c.surface,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
-      paddingVertical: 14,
-      paddingHorizontal: 16,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: c.onSurfaceVariant,
+      borderRadius: shapes.sm,
+      paddingVertical: 22,
+      paddingHorizontal: 20,
+      gap: 4,
       alignItems: 'center',
       width: '100%',
       maxWidth: 300,
     },
-    emptyCanvasTitle: { fontFamily: fonts.editorial, fontSize: 38, color: c.onSurface, includeFontPadding: false },
+    emptyKicker: { fontFamily: fonts.monoMedium, fontSize: 10, letterSpacing: 1.6, color: c.accent },
+    emptyCanvasTitle: { fontFamily: fonts.editorial, fontSize: 40, color: c.onSurface, includeFontPadding: false },
     emptyCanvasSubtitle: { fontFamily: fonts.regular, fontSize: 13, color: c.onSurfaceVariant, textAlign: 'center', lineHeight: 19 },
     undoBanner: {
       position: 'absolute',
@@ -720,13 +730,13 @@ function makeStyles(c: Palette) {
     undoBtn: {
       paddingHorizontal: 10,
       paddingVertical: 3,
-      backgroundColor: c.gold,
+      backgroundColor: c.accent,
       borderRadius: shapes.full,
     },
     undoBtnText: {
       fontFamily: fonts.bold,
       fontSize: 12,
-      color: c.onGold,
+      color: c.onAccent,
     },
     modalBackdrop: {
       flex: 1,

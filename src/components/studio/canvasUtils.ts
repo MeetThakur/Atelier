@@ -3,14 +3,14 @@ import type { Item, SavedOutfit } from '../../types';
 import type { BackdropOption, CanvasPieceData } from './canvasTypes';
 
 export const BACKDROPS: BackdropOption[] = [
-  { id: 'silk', label: 'Muslin', bgLight: '#F5EFE4', bgDark: '#211C1B' },
-  { id: 'linen', label: 'Linen', bgLight: '#EFE6D8', bgDark: '#28231F' },
+  { id: 'silk', label: 'Muslin', bgLight: '#F6F2EA', bgDark: '#1B1A18' },
+  { id: 'linen', label: 'Linen', bgLight: '#ECE4D5', bgDark: '#24211D' },
   { id: 'sage', label: 'Sage', bgLight: '#E5EDE7', bgDark: '#13241A' },
   { id: 'terracotta', label: 'Clay', bgLight: '#F3E4DF', bgDark: '#2B1612' },
   { id: 'plum', label: 'Mulberry', bgLight: '#F1E6F3', bgDark: '#241427' },
   { id: 'azure', label: 'Chambray', bgLight: '#E4EDF5', bgDark: '#13212E' },
   { id: 'noir', label: 'Charcoal', bgLight: '#181716', bgDark: '#0F0D0C' },
-  { id: 'grid', label: 'Drafting grid', bgLight: '#F5EFE4', bgDark: '#211C1B' },
+  { id: 'grid', label: 'Pattern paper', bgLight: '#F6F2EA', bgDark: '#1B1A18' },
 ];
 
 let instanceSeq = 0;

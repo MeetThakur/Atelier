@@ -110,7 +110,7 @@ export function WearCalendar({
             onPress={onGoToToday}
             style={({ pressed }) => [styles.todayPill, pressed && styles.pressed]}
           >
-            <Text style={styles.todayPillText}>Today</Text>
+            <Text style={styles.todayPillText}>TODAY</Text>
           </Pressable>
 
           <Pressable
@@ -184,7 +184,7 @@ export function WearCalendar({
                 <View
                   style={[
                     styles.wearDot,
-                    isSelected ? styles.wearDotSelected : { backgroundColor: c.gold },
+                    isSelected ? styles.wearDotSelected : { backgroundColor: c.accent },
                   ]}
                 />
               )}
@@ -229,10 +229,10 @@ export function WearCalendar({
                 <Ionicons
                   name={selectedLoggedPieces.length > 0 ? 'pencil' : 'add'}
                   size={14}
-                  color={c.onAccent}
+                  color={c.onPrimary}
                 />
                 <Text style={styles.logOutfitBtnText}>
-                  {selectedLoggedPieces.length > 0 ? 'Edit' : 'Log outfit'}
+                  {selectedLoggedPieces.length > 0 ? 'EDIT' : 'LOG OUTFIT'}
                 </Text>
               </Pressable>
             )}
@@ -280,10 +280,10 @@ function makeStyles(c: Palette) {
       gap: 8,
       marginBottom: 12,
     },
-    monthTitle: { fontFamily: fonts.editorial, fontSize: 28, color: c.onSurface, flexShrink: 1 },
+    monthTitle: { fontFamily: fonts.editorial, fontSize: 30, color: c.onSurface, flexShrink: 1 },
     navControls: { flexDirection: 'row', alignItems: 'center' },
     todayPill: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-    todayPillText: { fontFamily: fonts.semiBold, fontSize: 12, color: c.accent },
+    todayPillText: { fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.2, color: c.accent },
     arrowBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
     weekdayRow: {
       flexDirection: 'row',
@@ -294,8 +294,9 @@ function makeStyles(c: Palette) {
       marginBottom: 8,
     },
     weekdayText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 11,
+      fontFamily: fonts.monoMedium,
+      fontSize: 10,
+      letterSpacing: 1,
       color: c.onSurfaceVariant,
       flex: 1,
       textAlign: 'center',
@@ -310,31 +311,32 @@ function makeStyles(c: Palette) {
     },
     dayCell: {
       width: '14.28%',
-      minHeight: 38,
+      minHeight: 40,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: shapes.sm,
+      borderRadius: 20,
       position: 'relative',
     },
     dayCellSelected: {
-      backgroundColor: c.accent,
+      backgroundColor: c.primary,
     },
     dayCellToday: {
       borderWidth: 1,
-      borderColor: c.gold,
+      borderStyle: 'dashed',
+      borderColor: c.accent,
     },
     dayNumText: {
-      fontFamily: fonts.medium,
+      fontFamily: fonts.mono,
       fontSize: 13,
       color: c.onSurface,
     },
     dayNumTextSelected: {
-      color: c.onAccent,
-      fontFamily: fonts.bold,
+      color: c.onPrimary,
+      fontFamily: fonts.monoMedium,
     },
     dayNumTextToday: {
-      color: c.gold,
-      fontFamily: fonts.bold,
+      color: c.accent,
+      fontFamily: fonts.monoMedium,
     },
     wearDot: {
       width: 4,
@@ -344,7 +346,7 @@ function makeStyles(c: Palette) {
       bottom: 4,
     },
     wearDotSelected: {
-      backgroundColor: c.onAccent,
+      backgroundColor: c.accent,
     },
     selectedDayBox: {
       marginTop: 14,
@@ -359,8 +361,8 @@ function makeStyles(c: Palette) {
     },
     selectedDayText: { flex: 1, paddingRight: 6 },
     selectedDayTitle: {
-      fontFamily: fonts.semiBold,
-      fontSize: 14,
+      fontFamily: fonts.editorial,
+      fontSize: 24,
       color: c.onSurface,
     },
     selectedDaySubtitle: {
@@ -377,7 +379,7 @@ function makeStyles(c: Palette) {
     clearDayBtn: {
       width: 44,
       height: 44,
-      borderRadius: 2,
+      borderRadius: shapes.sm,
       backgroundColor: c.errorContainer,
       alignItems: 'center',
       justifyContent: 'center',
@@ -386,15 +388,16 @@ function makeStyles(c: Palette) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      paddingHorizontal: 12,
+      paddingHorizontal: 14,
       minHeight: 44,
-      borderRadius: 2,
-      backgroundColor: c.accent,
+      borderRadius: shapes.sm,
+      backgroundColor: c.primary,
     },
     logOutfitBtnText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 12,
-      color: c.onAccent,
+      fontFamily: fonts.monoMedium,
+      fontSize: 11,
+      letterSpacing: 1.2,
+      color: c.onPrimary,
     },
     loggedPiecesRow: {
       flexDirection: 'row',
@@ -407,7 +410,7 @@ function makeStyles(c: Palette) {
       alignItems: 'center',
       padding: 4,
       borderRadius: shapes.sm,
-      backgroundColor: c.surfaceVariant,
+      backgroundColor: c.imageBg,
     },
     loggedPieceImg: {
       width: 52,

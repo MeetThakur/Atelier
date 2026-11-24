@@ -178,8 +178,9 @@ export function DraggablePiece({
           {
             width: baseWidth,
             height: baseHeight,
-            borderColor: isSelected ? palette.gold : 'transparent',
+            borderColor: isSelected ? palette.accent : 'transparent',
             borderWidth: isSelected ? 1.5 : 0,
+            borderStyle: 'dashed',
           },
         ]}
       >

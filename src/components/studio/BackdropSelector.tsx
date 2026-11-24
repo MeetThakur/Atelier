@@ -85,7 +85,7 @@ export function BackdropSelector({
                   </View>
                   <Text style={styles.backdropOptionName}>{b.label}</Text>
                   {isSelected && (
-                    <Ionicons name="checkmark-circle" size={22} color={c.gold} />
+                    <Ionicons name="checkmark-circle" size={22} color={c.accent} />
                   )}
                 </Pressable>
               );
@@ -150,8 +150,8 @@ function makeStyles(c: Palette) {
       borderColor: 'transparent',
     },
     backdropOptionCardSelected: {
-      borderColor: c.gold,
-      backgroundColor: c.goldContainer,
+      borderColor: c.accent,
+      backgroundColor: c.accentContainer,
     },
     backdropOptionPreview: {
       width: 44,

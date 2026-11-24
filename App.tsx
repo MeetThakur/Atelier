@@ -2,20 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, FlatList, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
-import {
-  Outfit_600SemiBold,
-  Outfit_700Bold,
-  Outfit_800ExtraBold,
-} from '@expo-google-fonts/outfit';
 import { useFonts } from 'expo-font';
 import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-  PlusJakartaSans_800ExtraBold,
-} from '@expo-google-fonts/plus-jakarta-sans';
+  DMSans_400Regular,
+  DMSans_500Medium,
+  DMSans_600SemiBold,
+  DMSans_700Bold,
+  DMSans_800ExtraBold,
+} from '@expo-google-fonts/dm-sans';
+import { DMMono_400Regular, DMMono_500Medium } from '@expo-google-fonts/dm-mono';
 import { CategoryManager } from './src/components/CategoryManager';
 import { WardrobeCategories } from './src/lib/categories';
 import { Header } from './src/components/Header';
@@ -157,6 +153,21 @@ function AtelierApp() {
     return list;
   }, [items, category, season, query, sortMode, randomSeed, favoritesOnly]);
 
+  const catalogNumbers = useMemo(() => {
+    const map: Record<string, number> = {};
+    items.forEach((item, index) => {
+      map[item.id] = items.length - index;
+    });
+    return map;
+  }, [items]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: items.length };
+    for (const item of items) counts[item.category] = (counts[item.category] ?? 0) + 1;
+    for (const name of categories) counts[name] = counts[name] ?? 0;
+    return counts;
+  }, [items, categories]);
+
   const currentSelectedItem = useMemo(() => {
     if (!selectedItem) return null;
     return items.find((i) => i.id === selectedItem.id) || selectedItem;
@@ -254,18 +265,18 @@ function AtelierApp() {
                     {items.length > 0 && (
                       <>
                         <View style={styles.categoryRow}>
-                          <CategoryChips value={category} onChange={setCategory} />
+                          <CategoryChips value={category} onChange={setCategory} counts={categoryCounts} />
                         </View>
                         <View style={styles.archiveTools}>
                           <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={`Filter by season. ${season === 'All' ? 'Any season' : formatSeason(season)}`}
                             onPress={() => setFilterModalOpen(true)}
-                            style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
+                            style={({ pressed }) => [styles.tool, season !== 'All' && styles.toolActive, pressed && styles.pressed]}
                           >
-                            <Ionicons name="options-outline" size={17} color={season === 'All' ? c.onSurface : c.accent} />
-                            <Text style={[styles.toolLabel, season !== 'All' && styles.activeToolLabel]}>
-                              {season === 'All' ? 'Season' : formatSeason(season)}
+                            <Ionicons name="options-outline" size={14} color={season === 'All' ? c.onSurface : c.accent} />
+                            <Text style={[styles.toolLabel, season !== 'All' && styles.activeToolLabel]} numberOfLines={1}>
+                              {(season === 'All' ? 'Season' : formatSeason(season)).toUpperCase()}
                             </Text>
                           </Pressable>
 
@@ -277,15 +288,15 @@ function AtelierApp() {
                               void Haptics.selectionAsync();
                               setFavoritesOnly((active) => !active);
                             }}
-                            style={({ pressed }) => [styles.favoriteFilter, favoritesOnly && styles.favoriteFilterActive, pressed && styles.pressed]}
+                            style={({ pressed }) => [styles.tool, favoritesOnly && styles.toolActive, pressed && styles.pressed]}
                           >
-                            <Ionicons name={favoritesOnly ? 'heart' : 'heart-outline'} size={17} color={favoritesOnly ? c.accent : c.onSurface} />
-                            <Text style={[styles.toolLabel, favoritesOnly && styles.activeToolLabel]} numberOfLines={1}>Favorites</Text>
+                            <Ionicons name={favoritesOnly ? 'heart' : 'heart-outline'} size={14} color={favoritesOnly ? c.accent : c.onSurface} />
+                            <Text style={[styles.toolLabel, favoritesOnly && styles.activeToolLabel]} numberOfLines={1}>LOVED</Text>
                           </Pressable>
 
                           {hasActiveFilters && (
-                            <Pressable accessibilityRole="button" onPress={clearAllFilters} style={styles.tool}>
-                              <Text style={styles.resetLabel}>Reset</Text>
+                            <Pressable accessibilityRole="button" accessibilityLabel="Reset filters" onPress={clearAllFilters} style={({ pressed }) => [styles.reset, pressed && styles.pressed]}>
+                              <Ionicons name="close" size={14} color={c.accent} />
                             </Pressable>
                           )}
 
@@ -295,10 +306,11 @@ function AtelierApp() {
                             accessibilityRole="button"
                             accessibilityLabel={`Sort archive. ${currentSortLabel}`}
                             onPress={() => setSortModalOpen(true)}
-                            style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
+                            style={({ pressed }) => [styles.sortTool, pressed && styles.pressed]}
                           >
-                            <Text style={styles.toolLabel} numberOfLines={1}>{currentSortLabel}</Text>
-                            <Ionicons name="chevron-down" size={13} color={c.onSurfaceVariant} />
+                            <Text style={styles.sortPrefix}>SORT</Text>
+                            <Text style={styles.toolLabel} numberOfLines={1}>{currentSortLabel?.toUpperCase()}</Text>
+                            <Ionicons name="chevron-down" size={12} color={c.onSurfaceVariant} />
                           </Pressable>
                         </View>
                       </>
@@ -314,6 +326,7 @@ function AtelierApp() {
                   <View style={[styles.gridCell, index % 2 === 0 ? styles.leftCell : styles.rightCell]}>
                     <ItemCard
                       item={item}
+                      catalogNo={catalogNumbers[item.id]}
                       onPress={() => setSelectedItem(item)}
                       onOpenMenu={() => setActionSheetItem(item)}
                       onToggleFavorite={toggleFavorite}
@@ -387,6 +400,7 @@ function AtelierApp() {
           <Pressable style={styles.modalScrim} onPress={() => setSortModalOpen(false)} />
           <View style={[styles.sortSheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
             <View style={styles.sheetHandle} />
+            <Text style={styles.sheetKicker}>ORDER OF THE RAIL</Text>
             <Text style={styles.sheetTitle}>Sort archive</Text>
 
             <View style={styles.sortOptionsList}>
@@ -409,13 +423,11 @@ function AtelierApp() {
                       pressed && styles.pressed,
                     ]}
                   >
-                    <View style={[styles.optIconWrap, isSelected && styles.optIconWrapActive]}>
-                      <Ionicons
-                        name={opt.icon}
-                        size={17}
-                        color={isSelected ? c.gold : c.onSurfaceVariant}
-                      />
-                    </View>
+                    <Ionicons
+                      name={opt.icon}
+                      size={18}
+                      color={isSelected ? c.accent : c.onSurfaceVariant}
+                    />
 
                     <View style={styles.optTextCol}>
                       <Text style={[styles.optLabel, isSelected && styles.optLabelActive]}>
@@ -425,7 +437,7 @@ function AtelierApp() {
                     </View>
 
                     {isSelected && (
-                      <Ionicons name="checkmark" size={16} color={c.gold} />
+                      <View style={styles.selectedMark} />
                     )}
                   </Pressable>
                 );
@@ -473,14 +485,13 @@ export default function App() {
   const [fontsLoaded, fontError] = useFonts({
     InstrumentSerif_400Regular,
     InstrumentSerif_400Regular_Italic,
-    Outfit_600SemiBold,
-    Outfit_700Bold,
-    Outfit_800ExtraBold,
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-    PlusJakartaSans_800ExtraBold,
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
+    DMSans_800ExtraBold,
+    DMMono_400Regular,
+    DMMono_500Medium,
   });
 
   const [ready, setReady] = useState(false);
@@ -535,7 +546,7 @@ const makeStyles = (c: Palette) =>
     firstRun: { flexGrow: 1, paddingBottom: 0 },
     errorBanner: {
       backgroundColor: c.errorContainer,
-      borderRadius: shapes.md,
+      borderRadius: shapes.sm,
       padding: 10,
       marginVertical: 6,
       marginHorizontal: 20,
@@ -548,18 +559,28 @@ const makeStyles = (c: Palette) =>
       fontSize: 12,
       textAlign: 'center',
     },
-    categoryRow: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.outline },
-    archiveTools: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 7 },
-    tool: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 6, flexShrink: 1 },
-    favoriteFilter: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 5, minHeight: 44, paddingHorizontal: 7, borderRadius: shapes.lg },
-    favoriteFilterActive: { backgroundColor: c.accentContainer },
-    toolLabel: { fontFamily: fonts.medium, color: c.onSurface, fontSize: 12, flexShrink: 1 },
-    activeToolLabel: { color: c.accent, fontFamily: fonts.semiBold },
-    resetLabel: { color: c.accent, fontFamily: fonts.medium, fontSize: 12 },
+    categoryRow: { marginTop: 10 },
+    archiveTools: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 14,
+      paddingTop: 2,
+      paddingBottom: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
+    },
+    tool: { flexDirection: 'row', alignItems: 'center', minHeight: 36, gap: 5, paddingHorizontal: 8, borderRadius: shapes.sm, flexShrink: 1 },
+    toolActive: { backgroundColor: c.accentContainer },
+    reset: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
+    sortTool: { flexDirection: 'row', alignItems: 'center', minHeight: 36, gap: 5, flexShrink: 1 },
+    sortPrefix: { fontFamily: fonts.mono, color: c.onSurfaceVariant, fontSize: 10, letterSpacing: 1 },
+    toolLabel: { fontFamily: fonts.monoMedium, color: c.onSurface, fontSize: 10.5, letterSpacing: 1, flexShrink: 1 },
+    activeToolLabel: { color: c.accent },
     toolSpacer: { flex: 1 },
-    gridCell: { width: '50%', paddingBottom: 20 },
-    leftCell: { paddingRight: 5 },
-    rightCell: { paddingLeft: 5 },
+    gridCell: { width: '50%', paddingBottom: 22 },
+    leftCell: { paddingRight: 7 },
+    rightCell: { paddingLeft: 7 },
     loader: { padding: 36 },
     modalBackdrop: {
       flex: 1,
@@ -577,73 +598,59 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.surfaceContainerLow,
       borderTopLeftRadius: shapes.xxl,
       borderTopRightRadius: shapes.xxl,
-      paddingHorizontal: 20,
-      paddingTop: 12,
+      paddingHorizontal: 22,
+      paddingTop: 10,
       paddingBottom: 32,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
     },
     sheetHandle: {
       alignSelf: 'center',
-      width: 32,
-      height: 4,
+      width: 36,
+      height: 3,
       borderRadius: 2,
-      backgroundColor: c.outlineVariant,
-      marginBottom: 16,
+      backgroundColor: c.outline,
+      marginBottom: 18,
     },
+    sheetKicker: { fontFamily: fonts.monoMedium, fontSize: 10, letterSpacing: 1.6, color: c.accent },
     sheetTitle: {
-      fontFamily: fonts.displayBold,
+      fontFamily: fonts.editorial,
       color: c.onSurface,
-      fontSize: 19,
-      marginBottom: 16,
+      fontSize: 38,
+      lineHeight: 44,
+      marginBottom: 10,
     },
     sortOptionsList: {
-      gap: 6,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
     },
     sortOptionRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: 12,
-      borderRadius: shapes.lg,
-      backgroundColor: c.cardBg,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-      gap: 12,
+      paddingVertical: 14,
+      paddingHorizontal: 4,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.outline,
+      gap: 14,
     },
-    sortOptionRowActive: {
-      borderColor: c.gold,
-      backgroundColor: c.goldContainer,
-    },
-    optIconWrap: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: c.surfaceContainerHigh,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    optIconWrapActive: {
-      backgroundColor: c.goldContainer,
-    },
+    sortOptionRowActive: {},
+    selectedMark: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent },
     optTextCol: {
       flex: 1,
     },
     optLabel: {
-      fontFamily: fonts.bold,
+      fontFamily: fonts.medium,
       color: c.onSurface,
-      fontSize: 14,
+      fontSize: 15,
       marginBottom: 2,
     },
     optLabelActive: {
-      color: c.onSurface,
+      fontFamily: fonts.semiBold,
     },
     optDesc: {
-      fontFamily: fonts.medium,
+      fontFamily: fonts.regular,
       color: c.onSurfaceVariant,
-      fontSize: 11.5,
+      fontSize: 12,
     },
     pressed: {
-      opacity: 0.75,
-      transform: [{ scale: 0.96 }],
+      opacity: 0.6,
     },
   });

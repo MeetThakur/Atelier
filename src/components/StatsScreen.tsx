@@ -11,6 +11,7 @@ import type { DailyLogEntry, Item } from '../types';
 import { itemDisplayName } from '../lib/format';
 import { loadDailyLogs, saveDailyLogs } from '../lib/storage';
 import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { ScreenTitle } from './ScreenTitle';
 import { WearCalendar } from './stats/WearCalendar';
 import { CategoryBreakdown } from './stats/CategoryBreakdown';
 import { CapsuleInsights } from './stats/CapsuleInsights';
@@ -151,7 +152,11 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>Wear journal</Text>
+        <ScreenTitle
+          kicker={`Wear journal — ${totalWears} ${totalWears === 1 ? 'wear' : 'wears'} logged`}
+          title="Journal"
+          marker={Math.min(totalWears, 89)}
+        />
       </View>
 
       <WearCalendar
@@ -168,23 +173,28 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
       />
 
       <View style={styles.summary}>
-        <Text accessibilityRole="header" style={styles.summaryTitle}>Wardrobe at a glance</Text>
-        {[
-          { label: 'Pieces', value: totalItems },
-          { label: 'Favorites', value: `${favoriteCount} · ${favoritePercent}%` },
-          { label: 'Wears logged', value: totalWears },
-          { label: 'Possible combinations', value: potentialLooks },
-        ].map(({ label, value }) => (
-          <View key={label} style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>{label}</Text>
-            <Text style={styles.summaryValue}>{value}</Text>
-          </View>
-        ))}
+        <Text style={styles.sectionKicker}>THE LEDGER</Text>
+        <Text accessibilityRole="header" style={styles.summaryTitle}>At a glance</Text>
+        <View style={styles.ledger}>
+          {[
+            { label: 'Pieces', value: String(totalItems), note: 'on the rail' },
+            { label: 'Loved', value: String(favoriteCount), note: `${favoritePercent}% of archive` },
+            { label: 'Wears', value: String(totalWears), note: 'logged' },
+            { label: 'Looks', value: String(potentialLooks), note: 'possible' },
+          ].map(({ label, value, note }, index) => (
+            <View key={label} style={[styles.ledgerCell, index % 2 === 1 && styles.ledgerCellRight, index > 1 && styles.ledgerCellBottom]}>
+              <Text style={styles.summaryLabel}>{label.toUpperCase()}</Text>
+              <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+              <Text style={styles.summaryNote}>{note}</Text>
+            </View>
+          ))}
+        </View>
       </View>
 
       {/* Most Worn Pieces Spotlight (Below Calendar) */}
       {mostWornPieces.length > 0 && (
         <View style={styles.spotlightCard}>
+          <Text style={styles.sectionKicker}>ON REPEAT</Text>
           <Text accessibilityRole="header" style={styles.summaryTitle}>Most worn</Text>
 
           <ScrollView
@@ -196,7 +206,7 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
               <View key={piece.id} style={styles.stapleCard}>
                 <View style={styles.stapleImgWrap}>
                   <View style={styles.rankBadge}>
-                    <Text style={styles.rankBadgeText}>#{index + 1}</Text>
+                    <Text style={styles.rankBadgeText}>Nº {index + 1}</Text>
                   </View>
                   <Image
                     source={{ uri: piece.image }}
@@ -211,7 +221,7 @@ export function StatsScreen({ items, onSyncDailyWear }: Props) {
 
                 <View style={styles.wearBadge}>
                   <Text style={styles.wearBadgeText}>
-                    {piece.effectiveWearCount} {piece.effectiveWearCount === 1 ? 'wear' : 'wears'}
+                    {`${piece.effectiveWearCount} ${piece.effectiveWearCount === 1 ? 'wear' : 'wears'}`.toUpperCase()}
                   </Text>
                 </View>
               </View>
@@ -247,22 +257,23 @@ function makeStyles(c: Palette) {
       backgroundColor: c.surface,
     },
     scrollContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, width: '100%', maxWidth: 680, alignSelf: 'center' },
-    header: { paddingBottom: 10 },
-    title: { fontFamily: fonts.editorial, fontSize: 55, color: c.onSurface, includeFontPadding: false },
-    summary: { marginBottom: 26 },
-    summaryTitle: { fontFamily: fonts.editorial, fontSize: 32, color: c.onSurface, marginBottom: 8 },
-    summaryRow: {
+    header: { paddingBottom: 14 },
+    summary: { marginBottom: 30 },
+    sectionKicker: { fontFamily: fonts.monoMedium, fontSize: 10, letterSpacing: 1.6, color: c.accent, marginBottom: 2 },
+    summaryTitle: { fontFamily: fonts.editorial, fontSize: 34, lineHeight: 40, color: c.onSurface, marginBottom: 10 },
+    ledger: {
       flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 10,
-      minHeight: 43,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
-      paddingVertical: 6,
+      flexWrap: 'wrap',
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.onSurface,
     },
-    summaryLabel: { fontFamily: fonts.medium, color: c.onSurfaceVariant, fontSize: 13, flexShrink: 1 },
-    summaryValue: { fontFamily: fonts.semiBold, color: c.onSurface, fontSize: 15, fontVariant: ['tabular-nums'] },
+    ledgerCell: { width: '50%', paddingVertical: 14, paddingRight: 12 },
+    ledgerCellRight: { paddingLeft: 14, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: c.outline },
+    ledgerCellBottom: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.outline },
+    summaryLabel: { fontFamily: fonts.monoMedium, color: c.onSurfaceVariant, fontSize: 10, letterSpacing: 1.3 },
+    summaryValue: { fontFamily: fonts.editorial, color: c.onSurface, fontSize: 44, lineHeight: 50, fontVariant: ['tabular-nums'] },
+    summaryNote: { fontFamily: fonts.regular, color: c.onSurfaceVariant, fontSize: 12 },
     spotlightCard: { marginBottom: 24 },
     spotlightScroll: {
       gap: 12,
@@ -273,59 +284,44 @@ function makeStyles(c: Palette) {
     },
     stapleImgWrap: {
       width: '100%',
-      height: 110,
-      backgroundColor: c.surface,
-      borderRadius: shapes.md,
+      height: 140,
+      backgroundColor: c.imageBg,
+      borderRadius: shapes.sm,
       alignItems: 'center',
       justifyContent: 'center',
       position: 'relative',
       overflow: 'hidden',
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
     },
     rankBadge: {
       position: 'absolute',
-      top: 6,
-      left: 6,
-      backgroundColor: c.goldContainer,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: shapes.full,
+      top: 8,
+      left: 8,
       zIndex: 2,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
     },
     rankBadgeText: {
-      fontFamily: fonts.bold,
-      fontSize: 9,
-      color: c.gold,
+      fontFamily: fonts.monoMedium,
+      fontSize: 9.5,
+      letterSpacing: 0.8,
+      color: c.accent,
     },
     stapleImg: {
       width: '85%',
       height: '85%',
     },
     stapleName: {
-      fontFamily: fonts.semiBold,
-      fontSize: 12,
+      fontFamily: fonts.medium,
+      fontSize: 13,
       color: c.onSurface,
       marginTop: 8,
-      textAlign: 'center',
     },
     wearBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: shapes.full,
-      backgroundColor: c.goldContainer,
-      marginTop: 8,
+      marginTop: 3,
     },
     wearBadgeText: {
-      fontFamily: fonts.bold,
-      fontSize: 10,
-      color: c.gold,
+      fontFamily: fonts.mono,
+      fontSize: 9.5,
+      letterSpacing: 0.9,
+      color: c.onSurfaceVariant,
     },
   });
 }

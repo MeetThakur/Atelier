@@ -553,10 +553,11 @@ const makeStyles = (c: Palette) =>
       marginBottom: 6,
     },
     fieldLabel: {
-      fontFamily: fonts.extraBold,
+      fontFamily: fonts.monoMedium,
       color: c.onSurfaceVariant,
-      fontSize: 10,
-      letterSpacing: 1.1,
+      fontSize: 10.5,
+      letterSpacing: 1.4,
+      textTransform: 'uppercase',
       marginTop: 6,
     },
     editTextInput: {
