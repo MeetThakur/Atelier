@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -20,7 +18,9 @@ import type { ClothingCategory, NewItemDraft, Season } from '../types';
 import { categoryAppearance, useWardrobeCategories } from '../lib/categories';
 import { formatSeason } from '../lib/format';
 import { pickImage, pickImages } from '../lib/images';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
+import { BrutalButton } from './Brutal';
+import { showAlert } from './AlertHost';
 
 type Props = {
   visible: boolean;
@@ -90,7 +90,7 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
       setPhotoUris([]);
       onClose();
     } catch {
-      Alert.alert('Could not save', 'Something went wrong while storing the photo. Try again.');
+      showAlert('Could not save', 'Something went wrong while storing the photo. Try again.');
     } finally {
       setSaving(false);
     }
@@ -123,7 +123,7 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
               hitSlop={10}
               style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
             >
-              <Ionicons name="close" size={20} color={c.onSurfaceVariant} />
+              <Ionicons name="close" size={20} color={c.onSurface} />
             </Pressable>
           </View>
 
@@ -137,12 +137,15 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
               <View style={styles.photoContainer}>
                 {photoUris.length === 1 ? (
                   <View style={styles.singlePhotoWrap}>
-                    <Image source={{ uri: photoUris[0] }} style={styles.singlePhoto} />
+                    <Image source={{ uri: photoUris[0] }} style={styles.singlePhoto} resizeMode="contain" />
                     <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Remove photo"
                       onPress={() => handleRemovePhoto(0)}
+                      hitSlop={8}
                       style={styles.removePhotoButton}
                     >
-                      <Ionicons name="close-circle" size={24} color="#FFFFFF" />
+                      <Ionicons name="close" size={18} color="#111111" />
                     </Pressable>
                   </View>
                 ) : (
@@ -165,9 +168,10 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
                           <Image source={{ uri }} style={styles.thumbnail} />
                           <Pressable
                             onPress={() => handleRemovePhoto(index)}
+                            hitSlop={6}
                             style={styles.removeThumbButton}
                           >
-                            <Ionicons name="close" size={12} color="#FFFFFF" />
+                            <Ionicons name="close" size={12} color="#111111" />
                           </Pressable>
                         </View>
                       ))}
@@ -182,8 +186,8 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
                   onPress={handleLibrary}
                   style={({ pressed }) => [styles.sourceCard, pressed && styles.pressed]}
                 >
-                  <View style={styles.sourceIcon}>
-                    <Ionicons name="images-outline" size={24} color={c.accent} />
+                  <View style={[styles.sourceIcon, { backgroundColor: c.lime }]}>
+                    <Ionicons name="images" size={20} color="#111111" />
                   </View>
                   <Text style={styles.sourceCardTitle}>Photo library</Text>
                   <Text style={styles.sourceCardHint}>Batch select up to 8</Text>
@@ -194,8 +198,8 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
                   onPress={handleCamera}
                   style={({ pressed }) => [styles.sourceCard, pressed && styles.pressed]}
                 >
-                  <View style={styles.sourceIcon}>
-                    <Ionicons name="camera-outline" size={24} color={c.accent} />
+                  <View style={[styles.sourceIcon, { backgroundColor: c.pink }]}>
+                    <Ionicons name="camera" size={20} color="#111111" />
                   </View>
                   <Text style={styles.sourceCardTitle}>Camera</Text>
                   <Text style={styles.sourceCardHint}>Photograph a piece</Text>
@@ -306,33 +310,15 @@ function AddItemSheet({ initialPhotos, onClose, onAdd }: Omit<Props, 'visible'>)
 
             {/* Actions */}
             <View style={styles.actionsRow}>
-              <Pressable
-                onPress={onClose}
-                style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
+              <BrutalButton label="Cancel" tone="paper" onPress={onClose} style={styles.cancelButton} />
+              <BrutalButton
+                label={hasPhotos && photoUris.length > 1 ? `Add ${photoUris.length} pieces` : 'Add piece'}
+                icon="add"
                 onPress={handleAdd}
-                disabled={!hasPhotos || saving}
-                style={({ pressed }) => [
-                  styles.saveButton,
-                  (!hasPhotos || saving) && styles.saveButtonDisabled,
-                  pressed && styles.pressed,
-                ]}
-              >
-                {saving ? (
-                  <ActivityIndicator color="#111111" size="small" />
-                ) : (
-                  <Text style={styles.saveButtonText}>
-                    {hasPhotos && photoUris.length > 1
-                      ? `Add ${photoUris.length} pieces`
-                      : 'Add piece'}
-                  </Text>
-                )}
-              </Pressable>
+                disabled={!hasPhotos}
+                busy={saving}
+                style={styles.saveButton}
+              />
             </View>
           </ScrollView>
         </View>
@@ -352,37 +338,27 @@ const makeStyles = (c: Palette) =>
       flex: 1,
     },
     sheet: {
-      backgroundColor: c.surfaceContainerLow,
+      backgroundColor: c.surface,
       borderTopLeftRadius: shapes.xxl,
       borderTopRightRadius: shapes.xxl,
+      borderWidth: brutal.border,
+      borderBottomWidth: 0,
+      borderColor: c.ink,
       paddingTop: 12,
-      paddingHorizontal: 24,
+      paddingHorizontal: 20,
       paddingBottom: Platform.OS === 'ios' ? 36 : 24,
       maxHeight: '90%',
     },
-    handle: {
-      alignSelf: 'center',
-      width: 32,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: c.outlineVariant,
-      marginBottom: 16,
-    },
-    headerRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 20,
-    },
-    title: {
-      fontFamily: fonts.editorial,
-      color: c.onSurface,
-      fontSize: 42,
-      includeFontPadding: false,
-    },
+    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: c.ink, marginBottom: 14 },
+    headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
+    title: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 32, letterSpacing: -1.3, includeFontPadding: false },
     closeButton: {
-      width: 44,
-      height: 44,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -397,8 +373,8 @@ const makeStyles = (c: Palette) =>
     sourceCard: {
       flex: 1,
       backgroundColor: c.cardBg,
-      borderRadius: 2,
-      borderWidth: 2,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
       borderColor: c.ink,
       paddingVertical: 14,
       paddingHorizontal: 12,
@@ -406,15 +382,16 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'center',
     },
     sourceIcon: {
-      alignItems: 'flex-start',
-      marginBottom: 8,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 10,
     },
-    sourceCardTitle: {
-      fontFamily: fonts.bold,
-      color: c.onSurface,
-      fontSize: 14,
-      marginBottom: 2,
-    },
+    sourceCardTitle: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 15, marginBottom: 2 },
     sourceCardHint: {
       fontFamily: fonts.medium,
       color: c.onSurfaceVariant,
@@ -424,28 +401,33 @@ const makeStyles = (c: Palette) =>
       marginBottom: 20,
     },
     singlePhotoWrap: {
-      height: 200,
+      height: 220,
       borderRadius: shapes.xl,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       overflow: 'hidden',
       position: 'relative',
-      backgroundColor: c.surfaceContainerHighest,
+      backgroundColor: c.imageBg,
+      padding: 12,
     },
-    singlePhoto: {
-      width: '100%',
-      height: '100%',
-      resizeMode: 'cover',
-    },
+    singlePhoto: { width: '100%', height: '100%' },
     removePhotoButton: {
       position: 'absolute',
       top: 10,
       right: 10,
-      backgroundColor: 'rgba(0,0,0,0.6)',
-      borderRadius: 14,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      backgroundColor: '#FFFFFF',
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     multiPhotoWrap: {
       backgroundColor: c.cardBg,
       borderRadius: shapes.lg,
-      borderWidth: 2,
+      borderWidth: brutal.border,
       borderColor: c.ink,
       padding: 14,
     },
@@ -460,11 +442,7 @@ const makeStyles = (c: Palette) =>
       color: c.onSurface,
       fontSize: 13.5,
     },
-    clearAllText: {
-      fontFamily: fonts.bold,
-      color: c.primary,
-      fontSize: 12.5,
-    },
+    clearAllText: { fontFamily: fonts.bold, color: c.accent, fontSize: 12.5, textDecorationLine: 'underline' },
     thumbnailRow: {
       gap: 10,
     },
@@ -473,6 +451,9 @@ const makeStyles = (c: Palette) =>
       width: 72,
       height: 92,
       borderRadius: shapes.md,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.imageBg,
       overflow: 'hidden',
     },
     thumbnail: {
@@ -483,10 +464,12 @@ const makeStyles = (c: Palette) =>
       position: 'absolute',
       top: 4,
       right: 4,
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      backgroundColor: 'rgba(0,0,0,0.7)',
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 1.5,
+      borderColor: '#111111',
+      backgroundColor: '#FFFFFF',
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -500,10 +483,10 @@ const makeStyles = (c: Palette) =>
       marginBottom: 8,
     },
     textInput: {
-      height: 52,
-      borderRadius: shapes.md,
+      height: 50,
+      borderRadius: shapes.lg,
       backgroundColor: c.cardBg,
-      borderWidth: 2,
+      borderWidth: brutal.border,
       borderColor: c.ink,
       paddingHorizontal: 16,
       fontFamily: fonts.medium,
@@ -526,8 +509,8 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'center',
       gap: 8,
       height: 44,
-      borderRadius: shapes.md,
-      borderWidth: 2,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
     },
     categoryTileSelected: {
       backgroundColor: c.lime,
@@ -589,37 +572,8 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       marginTop: 8,
     },
-    cancelButton: {
-      flex: 1,
-      minHeight: 48,
-      borderRadius: 2,
-      backgroundColor: c.cardBg,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    cancelButtonText: {
-      fontFamily: fonts.extraBold,
-      color: c.onSurface,
-      fontSize: 15,
-    },
-    saveButton: {
-      flex: 1.6,
-      minHeight: 48,
-      borderRadius: shapes.lg,
-      borderWidth: 2,
-      borderColor: c.ink,
-      backgroundColor: c.lime,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    saveButtonDisabled: {
-      opacity: 0.38,
-    },
-    saveButtonText: {
-      fontFamily: fonts.extraBold,
-      color: '#111111',
-      fontSize: 15.5,
-    },
+    cancelButton: { flex: 1 },
+    saveButton: { flex: 1.6 },
     pressed: {
       opacity: 0.75,
       transform: [{ scale: 0.97 }],

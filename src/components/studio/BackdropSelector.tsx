@@ -1,92 +1,70 @@
 import React from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme, useThemeMode, fonts, shapes, type Palette } from '../../theme';
+import { useTheme, useThemeMode, brutal, fonts, shapes, type Palette } from '../../theme';
 import type { CanvasBackdrop } from './canvasTypes';
 import { BACKDROPS } from './canvasUtils';
 
 type Props = {
   visible: boolean;
   selectedBackdrop: CanvasBackdrop;
+  matchColor: string;
   onSelect: (backdrop: CanvasBackdrop) => void;
   onClose: () => void;
 };
 
-export function BackdropSelector({
-  visible,
-  selectedBackdrop,
-  onSelect,
-  onClose,
-}: Props) {
+export function BackdropSelector({ visible, selectedBackdrop, matchColor, onSelect, onClose }: Props) {
   const c = useTheme();
   const { isDark } = useThemeMode();
   const styles = makeStyles(c);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <View style={styles.modalBackdrop}>
-        <Pressable
-          accessibilityLabel="Dismiss backdrop selector"
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-        />
-        <View style={styles.backdropModalCard}>
-          <View style={styles.savedModalHeader}>
-            <Text accessibilityRole="header" style={styles.savedModalTitle}>Canvas backdrop</Text>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={styles.scrim}>
+        <Pressable accessibilityLabel="Dismiss backdrop selector" style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.sheet}>
+          <View style={styles.header}>
+            <Text accessibilityRole="header" style={styles.title}>Backdrop</Text>
             <Pressable
               accessibilityLabel="Close backdrop selector"
               accessibilityRole="button"
               onPress={onClose}
-              style={styles.closeSavedBtn}
+              hitSlop={8}
+              style={({ pressed }) => [styles.close, pressed && styles.pressed]}
             >
               <Ionicons name="close" size={20} color={c.onSurface} />
             </Pressable>
           </View>
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.backdropGridList}
-          >
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
             {BACKDROPS.map((b) => {
-              const isSelected = b.id === selectedBackdrop;
-              const previewBg = isDark ? b.bgDark : b.bgLight;
+              const selected = b.id === selectedBackdrop;
+              const preview = b.id === 'match' ? matchColor : isDark ? b.bgDark : b.bgLight;
               return (
                 <Pressable
                   key={b.id}
                   accessibilityLabel={b.label}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: isSelected }}
+                  accessibilityState={{ selected }}
                   onPress={() => {
                     void Haptics.selectionAsync();
                     onSelect(b.id);
                     onClose();
                   }}
-                  style={({ pressed }) => [
-                    styles.backdropOptionCard,
-                    isSelected && styles.backdropOptionCardSelected,
-                    pressed && styles.pressed,
-                  ]}
+                  style={({ pressed }) => [styles.option, selected && styles.optionSelected, pressed && styles.pressed]}
                 >
-                  <View style={[styles.backdropOptionPreview, { backgroundColor: previewBg }]}>
+                  <View style={[styles.swatch, { backgroundColor: preview }]}>
                     {b.id === 'grid' && <Ionicons name="grid-outline" size={18} color={c.onSurfaceVariant} />}
+                    {b.id === 'match' && <Ionicons name="color-wand" size={18} color={isDark ? '#F4F4EE' : '#111111'} />}
                   </View>
-                  <Text style={styles.backdropOptionName}>{b.label}</Text>
-                  {isSelected && (
-                    <Ionicons name="checkmark-circle" size={22} color={c.accent} />
-                  )}
+                  <View style={styles.optionText}>
+                    <Text style={[styles.optionName, selected && styles.optionNameSelected]}>{b.label}</Text>
+                    {b.id === 'match' && (
+                      <Text style={[styles.optionHint, selected && styles.optionNameSelected]}>Tints the board from your pieces</Text>
+                    )}
+                  </View>
+                  {selected && <Ionicons name="checkmark-circle" size={22} color="#111111" />}
                 </Pressable>
               );
             })}
@@ -99,78 +77,56 @@ export function BackdropSelector({
 
 function makeStyles(c: Palette) {
   return StyleSheet.create({
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: c.scrim,
-      justifyContent: 'flex-end',
-    },
-    backdropModalCard: {
-      backgroundColor: c.surfaceContainer,
+    scrim: { flex: 1, backgroundColor: c.scrim, justifyContent: 'flex-end' },
+    sheet: {
+      backgroundColor: c.surface,
       borderTopLeftRadius: shapes.xxl,
       borderTopRightRadius: shapes.xxl,
+      borderWidth: brutal.border,
+      borderBottomWidth: 0,
+      borderColor: c.ink,
       paddingHorizontal: 20,
       paddingTop: 20,
       paddingBottom: 36,
-      maxHeight: '75%',
+      maxHeight: '78%',
     },
-    savedModalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 16,
-      paddingBottom: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: c.outlineVariant,
-    },
-    savedModalTitle: {
-      fontFamily: fonts.editorial,
-      fontSize: 36,
-      flexShrink: 1,
-      color: c.onSurface,
-    },
-    closeSavedBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: c.surfaceVariant,
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+    title: { fontFamily: fonts.extraBold, fontSize: 30, letterSpacing: -1.2, color: c.onSurface },
+    close: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    backdropGridList: {
-      gap: 10,
-      paddingBottom: 12,
-    },
-    backdropOptionCard: {
+    list: { gap: 10, paddingBottom: 12 },
+    option: {
       flexDirection: 'row',
       alignItems: 'center',
-      padding: 12,
-      borderRadius: shapes.md,
-      backgroundColor: c.surfaceVariant,
-      borderWidth: 1.5,
-      borderColor: 'transparent',
+      gap: 14,
+      padding: 10,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
     },
-    backdropOptionCardSelected: {
-      borderColor: c.accent,
-      backgroundColor: c.accentContainer,
-    },
-    backdropOptionPreview: {
+    optionSelected: { backgroundColor: c.lime, borderColor: '#111111' },
+    swatch: {
       width: 44,
       height: 44,
-      borderRadius: 2,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
+      borderRadius: shapes.md,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: 14,
     },
-    backdropOptionName: {
-      flex: 1,
-      fontFamily: fonts.semiBold,
-      fontSize: 15,
-      color: c.onSurface,
-    },
-    pressed: {
-      opacity: 0.85,
-    },
+    optionText: { flex: 1, gap: 1 },
+    optionName: { fontFamily: fonts.bold, fontSize: 15, color: c.onSurface },
+    optionHint: { fontFamily: fonts.medium, fontSize: 12, color: c.onSurfaceVariant },
+    optionNameSelected: { color: '#111111' },
+    pressed: { opacity: 0.8 },
   });
 }

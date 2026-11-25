@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme, fonts, shapes, type Palette } from '../../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../../theme';
+import { categoryAppearance } from '../../lib/categories';
+import { BrutalButton } from '../Brutal';
 import { itemDisplayName } from '../../lib/format';
 import { CategoryChips } from '../CategoryChips';
 import type { Category, Item } from '../../types';
@@ -96,14 +98,14 @@ export function LogWearModal({
               accessibilityRole="button"
               onPress={onClose}
               hitSlop={8}
-              style={styles.closeBtn}
+              style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
             >
               <Ionicons name="close" size={20} color={c.onSurface} />
             </Pressable>
           </View>
 
           <View style={styles.categories}>
-            <CategoryChips value={modalCategory} onChange={setModalCategory} />
+            <CategoryChips dense value={modalCategory} onChange={setModalCategory} />
           </View>
 
           {/* Pieces Grid */}
@@ -132,17 +134,19 @@ export function LogWearModal({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Image
-                      source={{ uri: item.image }}
-                      style={styles.pieceImg}
-                      resizeMode="contain"
-                    />
-                    <Text style={styles.pieceName} numberOfLines={1}>
+                    <View style={[styles.pieceImgFrame, { backgroundColor: categoryAppearance(item.category, c).bg }]}>
+                      <Image
+                        source={{ uri: item.image }}
+                        style={styles.pieceImg}
+                        resizeMode="contain"
+                      />
+                    </View>
+                    <Text style={[styles.pieceName, isSelected && styles.pieceNameSelected]} numberOfLines={1}>
                       {itemDisplayName(item)}
                     </Text>
                     {isSelected && (
                       <View style={styles.checkedBadge}>
-                        <Ionicons name="checkmark" size={12} color={c.onAccent} />
+                        <Ionicons name="checkmark" size={13} color="#111111" />
                       </View>
                     )}
                   </Pressable>
@@ -169,23 +173,8 @@ export function LogWearModal({
               )}
             </View>
             <View style={styles.footerBtnRow}>
-              <Pressable
-                accessibilityLabel="Cancel logging"
-                accessibilityRole="button"
-                onPress={onClose}
-                style={[styles.actionBtn, styles.cancelBtn]}
-              >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityLabel="Save logged outfit"
-                accessibilityRole="button"
-                onPress={handleSave}
-                style={[styles.actionBtn, styles.saveBtn]}
-              >
-                <Text style={styles.saveBtnText}>Save log</Text>
-              </Pressable>
+              <BrutalButton label="Cancel" tone="paper" size="compact" accessibilityLabel="Cancel logging" onPress={onClose} />
+              <BrutalButton label="Save log" size="compact" accessibilityLabel="Save logged outfit" onPress={handleSave} />
             </View>
           </View>
         </View>
@@ -196,155 +185,80 @@ export function LogWearModal({
 
 function makeStyles(c: Palette) {
   return StyleSheet.create({
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: c.scrim,
-      justifyContent: 'flex-end',
-    },
+    modalBackdrop: { flex: 1, backgroundColor: c.scrim, justifyContent: 'flex-end' },
     modalCard: {
-      backgroundColor: c.surfaceContainer,
+      backgroundColor: c.surface,
       borderTopLeftRadius: shapes.xxl,
       borderTopRightRadius: shapes.xxl,
+      borderWidth: brutal.border,
+      borderBottomWidth: 0,
+      borderColor: c.ink,
       paddingHorizontal: 20,
       paddingTop: 20,
       paddingBottom: 36,
       maxHeight: '80%',
     },
-    modalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 16,
-    },
-    modalTitle: {
-      fontFamily: fonts.editorial,
-      fontSize: 36,
-      color: c.onSurface,
-    },
-    modalSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
-    },
+    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 },
+    modalTitle: { fontFamily: fonts.extraBold, fontSize: 30, letterSpacing: -1.2, color: c.onSurface },
+    modalSubtitle: { fontFamily: fonts.medium, fontSize: 13, color: c.onSurfaceVariant, marginTop: 2 },
     closeBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: c.surfaceVariant,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    categories: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.outline, marginBottom: 10 },
-    piecesList: {
-      maxHeight: 320,
-    },
-    piecesGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 10,
-      paddingBottom: 14,
-    },
-    emptyWrap: {
-      width: '100%',
-      paddingVertical: 32,
-      alignItems: 'center',
-    },
-    emptyText: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-      fontStyle: 'italic',
-    },
+    categories: { marginBottom: 10 },
+    piecesList: { maxHeight: 320 },
+    piecesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingTop: 4, paddingBottom: 14 },
+    emptyWrap: { width: '100%', paddingVertical: 32, alignItems: 'center' },
+    emptyText: { fontFamily: fonts.medium, fontSize: 13.5, color: c.onSurfaceVariant },
     pieceTile: {
       width: '30.8%',
-      aspectRatio: 0.85,
-      borderRadius: shapes.md,
-      backgroundColor: c.surfaceVariant,
-      borderWidth: 1.5,
-      borderColor: 'transparent',
+      borderRadius: shapes.lg,
+      backgroundColor: c.cardBg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       alignItems: 'center',
-      justifyContent: 'center',
       padding: 6,
+      gap: 6,
       position: 'relative',
     },
-    pieceTileSelected: {
-      borderColor: c.accent,
-      backgroundColor: c.accentContainer,
-    },
-    pieceImg: {
-      width: '80%',
-      height: '70%',
-    },
-    pieceName: {
-      fontFamily: fonts.regular,
-      fontSize: 11,
-      color: c.onSurface,
-      marginTop: 4,
-      textAlign: 'center',
-    },
-    checkedBadge: {
-      position: 'absolute',
-      top: 6,
-      right: 6,
-      width: 20,
-      height: 20,
-      borderRadius: 10,
-      backgroundColor: c.accent,
+    pieceTileSelected: { backgroundColor: c.lime, borderColor: '#111111' },
+    pieceImgFrame: {
+      width: '100%',
+      aspectRatio: 1,
+      borderRadius: shapes.md,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      padding: 6,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    modalFooter: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginTop: 14,
-      paddingTop: 14,
-      borderTopWidth: 1,
-      borderTopColor: c.outlineVariant,
-    },
-    selectedCountRow: {
-      gap: 2,
-    },
-    selectedCountText: {
-      fontFamily: fonts.medium,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-    },
-    clearSelectionText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 11,
-      color: c.gold,
-    },
-    footerBtnRow: {
-      flexDirection: 'row',
-      gap: 10,
-    },
-    actionBtn: {
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      borderRadius: shapes.md,
-    },
-    cancelBtn: {
-      backgroundColor: c.surfaceVariant,
-    },
-    cancelBtnText: {
-      fontFamily: fonts.medium,
-      fontSize: 13,
-      color: c.onSurface,
-    },
-    saveBtn: {
+    pieceImg: { width: '100%', height: '100%' },
+    pieceName: { fontFamily: fonts.bold, fontSize: 11.5, color: c.onSurface, textAlign: 'center', paddingHorizontal: 2 },
+    pieceNameSelected: { color: '#111111' },
+    checkedBadge: {
+      position: 'absolute',
+      top: 2,
+      right: 2,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
       backgroundColor: c.lime,
-      borderWidth: 2,
-      borderColor: c.ink,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    saveBtnText: {
-      fontFamily: fonts.extraBold,
-      fontSize: 14.5,
-      color: '#111111',
-    },
-    pressed: {
-      opacity: 0.85,
-    },
+    modalFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 10 },
+    selectedCountRow: { gap: 2, flexShrink: 1 },
+    selectedCountText: { fontFamily: fonts.bold, fontSize: 13, color: c.onSurface },
+    clearSelectionText: { fontFamily: fonts.bold, fontSize: 12, color: c.accent, textDecorationLine: 'underline' },
+    footerBtnRow: { flexDirection: 'row', gap: 8 },
+    pressed: { opacity: 0.8 },
   });
 }

@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 fs.mkdirSync(outDir, { recursive: true });
 
-const INK = [133, 46, 59];
-const PAPER = [255, 249, 241];
+const INK = [17, 17, 17];
+const LIME = [198, 244, 50];
+const PINK = [255, 122, 182];
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -30,8 +31,8 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
-function encodePNG(size, pixels, channels) {
-  const stride = size * channels;
+function encodePNG(size, pixels) {
+  const stride = size * 4;
   const raw = Buffer.alloc((stride + 1) * size);
   for (let y = 0; y < size; y++) {
     pixels.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
@@ -39,7 +40,7 @@ function encodePNG(size, pixels, channels) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; ihdr[9] = channels === 4 ? 6 : 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk('IHDR', ihdr),
@@ -48,76 +49,72 @@ function encodePNG(size, pixels, channels) {
   ]);
 }
 
-function curve(start, controlA, controlB, end) {
-  return Array.from({ length: 13 }, (_, index) => {
-    const t = index / 12;
-    const u = 1 - t;
-    return start.map((coordinate, axis) =>
-      u ** 3 * coordinate + 3 * u ** 2 * t * controlA[axis] +
-      3 * u * t ** 2 * controlB[axis] + t ** 3 * end[axis]
-    );
-  });
+const ARM = 0.3;
+const THICK = 0.078;
+const BORDER = 0.026;
+const SHADOW = 0.042;
+const TILT = (-12 * Math.PI) / 180;
+
+const arms = [0, 1, 2].map((index) => {
+  const angle = TILT + (index * Math.PI) / 3 + Math.PI / 2;
+  return [Math.cos(angle) * ARM, Math.sin(angle) * ARM];
+});
+
+function asterisk(x, y) {
+  let nearest = Infinity;
+  for (const [ax, ay] of arms) {
+    const t = Math.max(-1, Math.min(1, (x * ax + y * ay) / (ARM * ARM)));
+    nearest = Math.min(nearest, Math.hypot(x - t * ax, y - t * ay));
+  }
+  return nearest - THICK;
 }
 
-const hook = [
-  ...curve([0.421, 0.278], [0.421, 0.187], [0.563, 0.182], [0.574, 0.267]),
-  ...curve([0.574, 0.267], [0.584, 0.331], [0.500, 0.331], [0.500, 0.390]).slice(1),
-];
-
-const paths = [
-  hook,
-  [[0.221, 0.737], [0.500, 0.390], [0.779, 0.737]],
-  [[0.336, 0.594], [0.664, 0.594]],
-];
-
-const segments = paths.flatMap((points) => points.slice(1).map(([x, y], index) => {
-  const [startX, startY] = points[index];
-  const dx = x - startX;
-  const dy = y - startY;
-  return { startX, startY, dx, dy, lengthSquared: dx * dx + dy * dy };
-}));
-
-function distanceSquared(x, y, segment) {
-  const { startX, startY, dx, dy, lengthSquared } = segment;
-  const offsetX = x - startX;
-  const offsetY = y - startY;
-  const projection = Math.max(0, Math.min(1, (offsetX * dx + offsetY * dy) / lengthSquared));
-  return (offsetX - projection * dx) ** 2 + (offsetY - projection * dy) ** 2;
+function cover(distance, pixel) {
+  return Math.max(0, Math.min(1, 0.5 - distance / pixel));
 }
 
-function drawMark(size, { background, scale }, channels) {
-  const pixels = Buffer.alloc(size * size * channels);
+function over(base, color, alpha) {
+  const outAlpha = alpha + base[3] * (1 - alpha);
+  if (outAlpha === 0) return [0, 0, 0, 0];
+  return [
+    ...[0, 1, 2].map((i) => (color[i] * alpha + base[i] * base[3] * (1 - alpha)) / outAlpha),
+    outAlpha,
+  ];
+}
+
+function render(size, { background, scale, silhouette }) {
+  const pixels = Buffer.alloc(size * size * 4);
+  const pixel = 1 / (size * scale);
+  const shift = silhouette ? 0 : SHADOW / 2;
   for (let py = 0; py < size; py++) {
-    const y = ((py + 0.5) / size - 0.5) / scale + 0.475;
     for (let px = 0; px < size; px++) {
-      const x = ((px + 0.5) / size - 0.5) / scale + 0.5;
-      let coverage = 0;
-      if (x > 0.19 && x < 0.81 && y > 0.17 && y < 0.77) {
-        let nearest = Infinity;
-        for (const segment of segments) {
-          nearest = Math.min(nearest, distanceSquared(x, y, segment));
-        }
-        coverage = Math.max(0, Math.min(1, (0.022 - Math.sqrt(nearest)) * size * scale + 0.5));
+      const x = ((px + 0.5) / size - 0.5) / scale + shift;
+      const y = ((py + 0.5) / size - 0.5) / scale + shift;
+      let color = background ? [...background, 1] : [0, 0, 0, 0];
+      if (silhouette) {
+        color = over(color, INK, cover(asterisk(x, y) - BORDER, pixel));
+      } else {
+        color = over(color, INK, cover(asterisk(x - SHADOW, y - SHADOW) - BORDER, pixel));
+        const d = asterisk(x, y);
+        color = over(color, INK, cover(d - BORDER, pixel));
+        color = over(color, PINK, cover(d, pixel));
       }
-      const offset = (py * size + px) * channels;
-      for (let channel = 0; channel < PAPER.length; channel++) {
-        pixels[offset + channel] = background
-          ? Math.round(background[channel] * (1 - coverage) + PAPER[channel] * coverage)
-          : PAPER[channel];
-      }
-      if (!background) pixels[offset + 3] = Math.round(coverage * 255);
+      const offset = (py * size + px) * 4;
+      pixels[offset] = Math.round(color[0]);
+      pixels[offset + 1] = Math.round(color[1]);
+      pixels[offset + 2] = Math.round(color[2]);
+      pixels[offset + 3] = Math.round(color[3] * 255);
     }
   }
   return pixels;
 }
 
-function writeMark(name, size, options) {
-  const channels = options.background ? 3 : 4;
-  fs.writeFileSync(path.join(outDir, name), encodePNG(size, drawMark(size, options, channels), channels));
+function write(name, size, options) {
+  fs.writeFileSync(path.join(outDir, name), encodePNG(size, render(size, options)));
 }
 
-writeMark('icon.png', 1024, { background: INK, scale: 1.07 });
-writeMark('adaptive-icon.png', 1024, { background: null, scale: 0.88 });
-writeMark('splash-icon.png', 512, { background: null, scale: 1.12 });
-writeMark('atelier-mark.png', 256, { background: null, scale: 1.49 });
+write('icon.png', 1024, { background: LIME, scale: 0.82 });
+write('adaptive-icon.png', 1024, { background: null, scale: 0.56 });
+write('splash-icon.png', 512, { background: null, scale: 1.18 });
+write('atelier-mark.png', 256, { background: null, scale: 1.22, silhouette: true });
 console.log('assets written to', outDir);

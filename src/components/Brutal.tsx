@@ -35,6 +35,37 @@ export function BrutalBox({ children, radius = shapes.xl, offset = brutal.shadow
   );
 }
 
+type DialogProps = {
+  title: string;
+  message?: string;
+  onClose?: () => void;
+  children?: ReactNode;
+};
+
+export function DialogCard({ title, message, onClose, children }: DialogProps) {
+  const c = useTheme();
+  return (
+    <BrutalBox radius={shapes.xxl} offset={brutal.shadow + 2} style={styles.dialog} contentStyle={styles.dialogBody}>
+      <View style={styles.dialogHeader}>
+        <Text accessibilityRole="header" style={[styles.dialogTitle, { color: c.onSurface }]}>{title}</Text>
+        {onClose && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={onClose}
+            hitSlop={8}
+            style={({ pressed }) => [styles.dialogClose, { borderColor: c.ink, backgroundColor: c.surface }, pressed && styles.pressed]}
+          >
+            <Ionicons name="close" size={18} color={c.onSurface} />
+          </Pressable>
+        )}
+      </View>
+      {message ? <Text style={[styles.dialogMessage, { color: c.onSurfaceVariant }]}>{message}</Text> : null}
+      {children}
+    </BrutalBox>
+  );
+}
+
 type Tone = 'lime' | 'pink' | 'paper' | 'ink';
 
 type ButtonProps = {
@@ -175,6 +206,12 @@ export function IconSquare({ icon, label, onPress, bordered = true, active }: Ic
 }
 
 const styles = StyleSheet.create({
+  dialog: { width: '100%', maxWidth: 380 },
+  dialogBody: { padding: 22, gap: 10 },
+  dialogHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  dialogTitle: { flexShrink: 1, fontFamily: fonts.extraBold, fontSize: 24, letterSpacing: -0.8 },
+  dialogClose: { width: 34, height: 34, borderRadius: 17, borderWidth: brutal.border, alignItems: 'center', justifyContent: 'center' },
+  dialogMessage: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 21 },
   face: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -3,6 +3,7 @@ import type { Item, SavedOutfit } from '../../types';
 import type { BackdropOption, CanvasPieceData } from './canvasTypes';
 
 export const BACKDROPS: BackdropOption[] = [
+  { id: 'match', label: 'Match the outfit', bgLight: '#F3F1EA', bgDark: '#1E1E1C' },
   { id: 'silk', label: 'Muslin', bgLight: '#F6F2EA', bgDark: '#1B1A18' },
   { id: 'linen', label: 'Linen', bgLight: '#ECE4D5', bgDark: '#24211D' },
   { id: 'sage', label: 'Sage', bgLight: '#E5EDE7', bgDark: '#13241A' },

@@ -8,9 +8,10 @@ type Props = {
   value: Category;
   onChange: (category: Category) => void;
   counts?: Record<string, number>;
+  dense?: boolean;
 };
 
-export function CategoryChips({ value, onChange, counts }: Props) {
+export function CategoryChips({ value, onChange, counts, dense }: Props) {
   const c = useTheme();
   const styles = makeStyles(c);
   const categories = useWardrobeCategories();
@@ -31,9 +32,9 @@ export function CategoryChips({ value, onChange, counts }: Props) {
               void Haptics.selectionAsync();
               onChange(category);
             }}
-            style={({ pressed }) => [styles.option, selected && styles.selected, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.option, dense && styles.dense, selected && styles.selected, pressed && styles.pressed]}
           >
-            <Text style={[styles.label, selected && styles.selectedLabel]}>{category}</Text>
+            <Text style={[styles.label, dense && styles.denseLabel, selected && styles.selectedLabel]}>{category}</Text>
             {count !== undefined && (
               <Text style={[styles.count, selected && styles.selectedCount]}>{count}</Text>
             )}
@@ -58,6 +59,8 @@ const makeStyles = (c: Palette) =>
       borderColor: c.ink,
       backgroundColor: c.cardBg,
     },
+    dense: { height: 34, paddingHorizontal: 12 },
+    denseLabel: { fontSize: 13 },
     selected: { backgroundColor: c.ink },
     label: { fontFamily: fonts.bold, fontSize: 14, color: c.onSurface },
     selectedLabel: { color: c.surface },

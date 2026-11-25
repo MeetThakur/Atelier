@@ -1,6 +1,7 @@
 import type { Item } from '../../types';
 
 export type CanvasBackdrop =
+  | 'match'
   | 'silk'
   | 'linen'
   | 'sage'

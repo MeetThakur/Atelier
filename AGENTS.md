@@ -57,7 +57,8 @@ eas.json                 preview profile builds an installable APK
 - Use `SafeAreaView` from `react-native-safe-area-context` (wrapped in `SafeAreaProvider`) — NOT the one from `react-native`. Android runs edge-to-edge by default on RN 0.86; the built-in view overlaps the status bar.
 - Picked image URIs are temporary cache files — they MUST be copied via `storeImage()` before storing, or photos vanish after restart.
 - Deleting an item must also delete its file (`deleteStoredImage()` in `lib/files.ts`, guarded by `startsWith('file://')`). Saved outfits reference item image URIs, so OutfitCanvas resolves pieces through `resolvePieceImage()` (checks `File.exists`, falls back to live item) before rendering/loading.
-- Camera/library permission denials are handled inline with `Alert.alert` pointing at Settings.
+- Never call `Alert.alert` — use `showAlert(title, message, buttons)` from `components/AlertHost.tsx` (same signature, themed `DialogCard`; `<AlertHost />` is mounted in App). Permission denials use it too, pointing at Settings.
+- Studio backdrop defaults to `'match'`: `useMatchedBackdrop` tints the board from the most prominent piece's colour, sampled by `lib/colors.ts` (24px PNG via expo-image-manipulator, decoded with `fflate`, cached per URI).
 - No starter/demo items: first launch is intentionally empty with an empty state.
 - Components must be theme-aware: call `useTheme()` inside render and build styles via a `makeStyles(c)` module-level function — never import colors statically (dark mode would break).
 - Sheets/modal forms reset via remount: outer component renders inner sheet with a `key` derived from `visible` — do NOT reintroduce setState-in-effect resets (eslint react-hooks/set-state-in-effect).

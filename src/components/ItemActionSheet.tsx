@@ -1,5 +1,4 @@
 import {
-  Alert,
   Image,
   Modal,
   Platform,
@@ -12,7 +11,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { formatSeason, itemDisplayName } from '../lib/format';
 import type { Item } from '../types';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { categoryAppearance } from '../lib/categories';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
+import { showAlert } from './AlertHost';
 
 type Props = {
   item: Item | null;
@@ -65,7 +66,7 @@ export function ItemActionSheet({
 
   const handleDelete = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    Alert.alert(
+    showAlert(
       'Remove Piece',
       hasCustomName
         ? `"${item.name}" will be deleted from your atelier.`
@@ -99,7 +100,9 @@ export function ItemActionSheet({
 
           {/* Piece Header Preview */}
           <View style={styles.previewRow}>
-            <Image source={{ uri: item.image }} style={styles.thumb} resizeMode="contain" />
+            <View style={[styles.thumbFrame, { backgroundColor: categoryAppearance(item.category, c).bg }]}>
+              <Image source={{ uri: item.image }} style={styles.thumb} resizeMode="contain" />
+            </View>
             <View style={styles.previewInfo}>
               <Text style={styles.pieceName} numberOfLines={1}>{itemDisplayName(item)}</Text>
               <Text style={styles.pieceSeason}>{formatSeason(item.season)}</Text>
@@ -127,11 +130,11 @@ export function ItemActionSheet({
               onPress={handleFavorite}
               style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
             >
-              <View style={styles.iconCircle}>
+              <View style={[styles.iconCircle, item.favorite && styles.favoriteCircle]}>
                 <Ionicons
                   name={item.favorite ? 'heart' : 'heart-outline'}
                   size={18}
-                  color={item.favorite ? c.accent : c.onSurface}
+                  color={item.favorite ? '#111111' : c.onSurface}
                 />
               </View>
               <Text style={styles.actionLabel}>
@@ -149,7 +152,7 @@ export function ItemActionSheet({
               ]}
             >
               <View style={[styles.iconCircle, styles.deleteIconCircle]}>
-                <Ionicons name="trash-outline" size={18} color={c.error} />
+                <Ionicons name="trash-outline" size={18} color="#111111" />
               </View>
               <Text style={[styles.actionLabel, styles.deleteLabel]}>Delete piece</Text>
             </Pressable>
@@ -162,104 +165,62 @@ export function ItemActionSheet({
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: c.scrim,
-    },
-    scrim: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-    },
+    backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: c.scrim },
+    scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
     sheet: {
-      backgroundColor: c.surfaceContainerLow,
+      backgroundColor: c.surface,
       borderTopLeftRadius: shapes.xxl,
       borderTopRightRadius: shapes.xxl,
       paddingTop: 12,
       paddingHorizontal: 20,
       paddingBottom: Platform.OS === 'ios' ? 36 : 24,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      borderWidth: brutal.border,
+      borderBottomWidth: 0,
+      borderColor: c.ink,
     },
-    handle: {
-      alignSelf: 'center',
-      width: 34,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: c.outlineVariant,
-      marginBottom: 16,
-    },
-    previewRow: {
-      flexDirection: 'row',
+    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: c.ink, marginBottom: 16 },
+    previewRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    thumbFrame: {
+      width: 60,
+      height: 60,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      padding: 4,
       alignItems: 'center',
-      gap: 14,
-      paddingVertical: 4,
-      paddingHorizontal: 4,
+      justifyContent: 'center',
     },
-    thumb: {
-      width: 52,
-      height: 64,
-      borderRadius: shapes.sm,
-      backgroundColor: c.cardBg,
-    },
-    previewInfo: {
-      flex: 1,
-    },
-    pieceName: {
-      fontFamily: fonts.displayBold,
-      color: c.onSurface,
-      fontSize: 17,
-      letterSpacing: 0.1,
-      marginBottom: 3,
-    },
-    pieceSeason: {
-      fontFamily: fonts.medium,
-      color: c.onSurfaceVariant,
-      fontSize: 12,
-    },
-    divider: {
-      height: 1,
-      backgroundColor: c.outlineVariant,
-      marginVertical: 14,
-    },
-    actionsList: {
-      gap: 4,
-    },
+    thumb: { width: '100%', height: '100%' },
+    previewInfo: { flex: 1 },
+    pieceName: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 22, letterSpacing: -0.7, marginBottom: 2 },
+    pieceSeason: { fontFamily: fonts.medium, color: c.onSurfaceVariant, fontSize: 13 },
+    divider: { height: 0, marginVertical: 8 },
+    actionsList: { gap: 10 },
     actionRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: 11,
+      paddingVertical: 10,
       paddingHorizontal: 12,
-      borderRadius: shapes.md,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
       gap: 12,
     },
-    rowPressed: {
-      backgroundColor: c.surfaceContainerHigh,
-    },
+    rowPressed: { opacity: 0.7 },
     iconCircle: {
       width: 36,
       height: 36,
       borderRadius: shapes.full,
-      backgroundColor: c.surfaceContainerHigh,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    actionLabel: {
-      flex: 1,
-      fontFamily: fonts.semiBold,
-      color: c.onSurface,
-      fontSize: 14.5,
-    },
-    deleteActionRow: {
-      marginTop: 2,
-    },
-    deleteIconCircle: {
-      backgroundColor: c.errorContainer,
-    },
-    deleteLabel: {
-      color: c.error,
-    },
+    favoriteCircle: { backgroundColor: c.pink, borderColor: '#111111' },
+    actionLabel: { flex: 1, fontFamily: fonts.bold, color: c.onSurface, fontSize: 15 },
+    deleteActionRow: { marginTop: 2 },
+    deleteIconCircle: { backgroundColor: c.pink, borderColor: '#111111' },
+    deleteLabel: { color: c.onSurface },
   });

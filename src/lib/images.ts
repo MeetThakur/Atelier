@@ -1,12 +1,12 @@
-import { Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { showAlert } from '../components/AlertHost';
 
 const pickerOptions = { quality: 0.6, allowsEditing: true, aspect: [3, 4] as [number, number] };
 
 async function ensureLibraryPermission(): Promise<boolean> {
   const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!perm.granted) {
-    Alert.alert('Photos unavailable', 'Allow photo library access in Settings to add your pieces.');
+    showAlert('Photos unavailable', 'Allow photo library access in Settings to add your pieces.');
     return false;
   }
   return true;
@@ -17,7 +17,7 @@ export async function pickImage(fromCamera: boolean): Promise<string | null> {
   if (fromCamera) {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Camera unavailable', 'Allow camera access in Settings to photograph your pieces.');
+      showAlert('Camera unavailable', 'Allow camera access in Settings to photograph your pieces.');
       return null;
     }
     result = await ImagePicker.launchCameraAsync(pickerOptions);

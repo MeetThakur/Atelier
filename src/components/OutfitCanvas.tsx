@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState, type Dispatch, type Se
 import {
   ActivityIndicator,
   Animated,
-  Alert,
   Image,
   Modal,
   PanResponder,
@@ -20,8 +19,9 @@ import * as Sharing from 'expo-sharing';
 import type { Item, SavedOutfit } from '../types';
 import { loadOutfits, saveOutfits } from '../lib/storage';
 import { useEntranceMotion } from '../hooks/useMotion';
+import { useMatchedBackdrop } from '../hooks/useMatchedBackdrop';
 import { ScreenTitle } from './ScreenTitle';
-import { BrutalButton } from './Brutal';
+import { BrutalButton, DialogCard } from './Brutal';
 import { useTheme, useThemeMode, brutal, fonts, shapes, type Palette } from '../theme';
 import type { CanvasBackdrop, CanvasPieceData } from './studio/canvasTypes';
 import {
@@ -36,6 +36,7 @@ import { DraggablePiece } from './studio/DraggablePiece';
 import { BackdropSelector } from './studio/BackdropSelector';
 import { SavedLooksModal } from './studio/SavedLooksModal';
 import { PieceDrawer } from './studio/PieceDrawer';
+import { showAlert } from './AlertHost';
 
 const gridLines: DimensionValue[] = ['12.5%', '25%', '37.5%', '50%', '62.5%', '75%', '87.5%'];
 
@@ -194,13 +195,13 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
 
   const handleClear = () => {
     if (canvasPieces.length === 0) return;
-    Alert.alert(
-      'Clear Canvas',
-      'Are you sure you want to remove all pieces from the styling board?',
+    showAlert(
+      'Clear the board?',
+      'Every piece comes off. You can undo right after.',
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: 'Keep', style: 'cancel' },
         {
-          text: 'Clear All',
+          text: 'Clear board',
           style: 'destructive',
           onPress: () => {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
@@ -289,7 +290,7 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
       setExportedImageUri(uri);
       setShowExportModal(true);
     } catch {
-      Alert.alert('Export Failed', 'Could not render lookbook flatlay. Please try again.');
+      showAlert('Export Failed', 'Could not render lookbook flatlay. Please try again.');
     } finally {
       setIsExporting(false);
     }
@@ -351,7 +352,8 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
   );
 
   const activeBackdrop = BACKDROPS.find((b) => b.id === backdrop) || BACKDROPS[0];
-  const activeBackdropBg = isDark ? activeBackdrop.bgDark : activeBackdrop.bgLight;
+  const matchedBg = useMatchedBackdrop(canvasPieces, isDark, backdrop === 'match');
+  const activeBackdropBg = backdrop === 'match' ? matchedBg : isDark ? activeBackdrop.bgDark : activeBackdrop.bgLight;
 
   return (
     <View style={styles.container}>
@@ -476,6 +478,7 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
       <BackdropSelector
         visible={showBackdropModal}
         selectedBackdrop={backdrop}
+        matchColor={matchedBg}
         onSelect={onBackdropChange}
         onClose={() => setShowBackdropModal(false)}
       />
@@ -498,10 +501,7 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
         onRequestClose={() => setShowSavePrompt(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.promptModal}>
-            <Text style={styles.promptTitle}>Save look</Text>
-            <Text style={styles.promptSubtitle}>Name this outfit.</Text>
-
+          <DialogCard title="Save look" message="Name this outfit." onClose={() => setShowSavePrompt(false)}>
             <TextInput
               value={outfitName}
               onChangeText={setOutfitName}
@@ -510,26 +510,11 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
               style={styles.promptInput}
               autoFocus
             />
-
             <View style={styles.promptActions}>
-              <Pressable
-                accessibilityLabel="Cancel saving look"
-                accessibilityRole="button"
-                onPress={() => setShowSavePrompt(false)}
-                style={[styles.promptBtn, styles.promptCancelBtn]}
-              >
-                <Text style={styles.promptCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="Confirm save look"
-                accessibilityRole="button"
-                onPress={handleSaveLookConfirm}
-                style={[styles.promptBtn, styles.promptSaveBtn]}
-              >
-                <Text style={styles.promptSaveText}>Save look</Text>
-              </Pressable>
+              <BrutalButton label="Cancel" tone="paper" size="compact" style={styles.flexOne} onPress={() => setShowSavePrompt(false)} />
+              <BrutalButton label="Save look" icon="bookmark" size="compact" style={styles.flexOne} onPress={handleSaveLookConfirm} />
             </View>
-          </View>
+          </DialogCard>
         </View>
       </Modal>
 
@@ -541,50 +526,17 @@ export function OutfitCanvas({ items, canvasPieces, motionEnabled, setCanvasPiec
         onRequestClose={() => setShowExportModal(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.exportModalCard}>
-            <View style={styles.exportModalHeader}>
-              <Text style={styles.exportModalTitle}>Outfit preview</Text>
-              <Pressable
-                accessibilityLabel="Close export modal"
-                accessibilityRole="button"
-                onPress={() => setShowExportModal(false)}
-                hitSlop={8}
-              >
-                <Ionicons name="close" size={20} color={c.onSurface} />
-              </Pressable>
-            </View>
-
+          <DialogCard title="Outfit preview" onClose={() => setShowExportModal(false)}>
             {exportedImageUri && (
               <View style={styles.exportPreviewWrap}>
-                <Image
-                  source={{ uri: exportedImageUri }}
-                  style={styles.exportPreviewImg}
-                  resizeMode="contain"
-                />
+                <Image source={{ uri: exportedImageUri }} style={styles.exportPreviewImg} resizeMode="contain" />
               </View>
             )}
-
-            <View style={styles.exportActionsRow}>
-              <Pressable
-                accessibilityLabel="Done viewing export"
-                accessibilityRole="button"
-                onPress={() => setShowExportModal(false)}
-                style={[styles.exportActionBtn, styles.exportDoneBtn]}
-              >
-                <Text style={styles.exportDoneBtnText}>Done</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityLabel="Share lookbook to apps"
-                accessibilityRole="button"
-                onPress={handleNativeShare}
-                style={[styles.exportActionBtn, styles.exportShareBtn]}
-              >
-                <Ionicons name="share-social" size={17} color={c.onPrimary} />
-                <Text style={styles.exportShareBtnText}>Share look</Text>
-              </Pressable>
+            <View style={styles.promptActions}>
+              <BrutalButton label="Done" tone="paper" size="compact" style={styles.flexOne} onPress={() => setShowExportModal(false)} />
+              <BrutalButton label="Share look" icon="share-social" tone="pink" size="compact" style={styles.flexOne} onPress={handleNativeShare} />
             </View>
-          </View>
+          </DialogCard>
         </View>
       </Modal>
     </View>
@@ -631,6 +583,7 @@ function StudioTool({ label, icon, onPress, disabled, busy }: StudioToolProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
@@ -639,9 +592,8 @@ function StudioTool({ label, icon, onPress, disabled, busy }: StudioToolProps) {
       {busy ? (
         <ActivityIndicator size="small" color={c.accent} />
       ) : (
-        <Ionicons name={icon} size={18} color={c.onSurface} />
+        <Ionicons name={icon} size={20} color={c.onSurface} />
       )}
-      <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
 }
@@ -649,17 +601,15 @@ function StudioTool({ label, icon, onPress, disabled, busy }: StudioToolProps) {
 const makeToolStyles = (c: Palette) =>
   StyleSheet.create({
     tool: {
-      flex: 1,
-      height: 54,
+      width: 48,
+      height: 44,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 2,
       borderRadius: shapes.lg,
       borderWidth: brutal.border,
       borderColor: c.ink,
       backgroundColor: c.cardBg,
     },
-    label: { fontFamily: fonts.bold, color: c.onSurface, fontSize: 11.5, textAlign: 'center' },
     muted: { opacity: 0.55 },
   });
 
@@ -670,7 +620,7 @@ function makeStyles(c: Palette) {
       backgroundColor: c.surface,
     },
     header: {
-      paddingHorizontal: 20,
+      paddingHorizontal: 16,
     },
     lookbookButton: {
       flexDirection: 'row',
@@ -688,10 +638,10 @@ function makeStyles(c: Palette) {
     toolbar: {
       flexDirection: 'row',
       gap: 6,
-      marginHorizontal: 20,
-      marginBottom: 12,
+      marginHorizontal: 14,
+      marginBottom: 10,
     },
-    boardWrap: { flex: 1, marginHorizontal: 20, marginBottom: 14, paddingRight: brutal.shadow, paddingBottom: brutal.shadow },
+    boardWrap: { flex: 1, marginHorizontal: 14, marginBottom: 8, paddingRight: brutal.shadow, paddingBottom: brutal.shadow },
     boardShadow: { position: 'absolute', top: brutal.shadow, left: brutal.shadow, right: 0, bottom: 0, borderRadius: shapes.xxl, backgroundColor: c.shadow },
     canvasBoard: { flex: 1, position: 'relative', overflow: 'hidden', borderRadius: shapes.xxl, borderWidth: brutal.border, borderColor: c.ink },
     gridVertical: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: c.outlineVariant },
@@ -719,33 +669,33 @@ function makeStyles(c: Palette) {
       alignSelf: 'center',
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: c.primary,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
+      backgroundColor: c.cardBg,
+      paddingLeft: 16,
+      paddingRight: 6,
+      paddingVertical: 6,
       borderRadius: shapes.full,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       gap: 12,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.25,
-      shadowRadius: 4,
-      elevation: 5,
       zIndex: 1000,
     },
     undoText: {
-      fontFamily: fonts.medium,
+      fontFamily: fonts.bold,
       fontSize: 13,
-      color: c.onPrimary,
+      color: c.onSurface,
     },
     undoBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 3,
-      backgroundColor: c.accent,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      backgroundColor: c.lime,
       borderRadius: shapes.full,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
     },
     undoBtnText: {
-      fontFamily: fonts.bold,
+      fontFamily: fonts.extraBold,
       fontSize: 12,
-      color: c.onAccent,
+      color: '#111111',
     },
     modalBackdrop: {
       flex: 1,
@@ -754,121 +704,29 @@ function makeStyles(c: Palette) {
       alignItems: 'center',
       padding: 20,
     },
-    promptModal: {
-      width: '100%',
-      maxWidth: 340,
-      backgroundColor: c.surfaceContainer,
-      borderRadius: shapes.lg,
-      padding: 20,
-      gap: 12,
-    },
-    promptTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 18,
-      color: c.onSurface,
-    },
-    promptSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-    },
     promptInput: {
       fontFamily: fonts.medium,
-      fontSize: 14,
+      fontSize: 15,
       color: c.onSurface,
-      backgroundColor: c.surfaceVariant,
-      borderRadius: shapes.sm,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      backgroundColor: c.surface,
+      borderRadius: shapes.md,
+      paddingHorizontal: 14,
+      height: 48,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
     },
-    promptActions: {
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
-      gap: 10,
-      marginTop: 4,
-    },
-    promptBtn: {
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      borderRadius: shapes.sm,
-    },
-    promptCancelBtn: {
-      backgroundColor: c.surfaceVariant,
-    },
-    promptCancelText: {
-      fontFamily: fonts.medium,
-      fontSize: 13,
-      color: c.onSurface,
-    },
-    promptSaveBtn: {
-      backgroundColor: c.primary,
-    },
-    promptSaveText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 13,
-      color: c.onPrimary,
-    },
-    exportModalCard: {
-      width: '100%',
-      maxWidth: 360,
-      backgroundColor: c.surfaceContainer,
-      borderRadius: shapes.xl,
-      padding: 20,
-    },
-    exportModalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 16,
-    },
-    exportModalTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 18,
-      color: c.onSurface,
-    },
+    promptActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+    flexOne: { flex: 1 },
     exportPreviewWrap: {
       width: '100%',
-      height: 280,
-      borderRadius: shapes.md,
+      height: 300,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       overflow: 'hidden',
       backgroundColor: c.imageBg,
-      marginBottom: 18,
     },
-    exportPreviewImg: {
-      width: '100%',
-      height: '100%',
-    },
-    exportActionsRow: {
-      flexDirection: 'row',
-      gap: 10,
-    },
-    exportActionBtn: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 12,
-      borderRadius: shapes.md,
-      gap: 8,
-    },
-    exportDoneBtn: {
-      backgroundColor: c.surfaceVariant,
-    },
-    exportDoneBtnText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 14,
-      color: c.onSurface,
-    },
-    exportShareBtn: {
-      backgroundColor: c.primary,
-    },
-    exportShareBtnText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 14,
-      color: c.onPrimary,
-    },
+    exportPreviewImg: { width: '100%', height: '100%' },
     pressed: {
       opacity: 0.85,
     },

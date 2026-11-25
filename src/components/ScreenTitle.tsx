@@ -16,7 +16,7 @@ export function ScreenTitle({ title, sticker, stickerTone = 'pink', trailing, co
   const styles = makeStyles(c);
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, compact && styles.compactRow]}>
       <View style={styles.titleWrap}>
         <Text accessibilityRole="header" style={[styles.title, compact && styles.compact]} numberOfLines={1} adjustsFontSizeToFit>
           {title}
@@ -47,6 +47,7 @@ const makeStyles = (c: Palette) =>
       color: c.onSurface,
       includeFontPadding: false,
     },
-    compact: { fontSize: 44, lineHeight: 48, letterSpacing: -2 },
+    compact: { fontSize: 40, lineHeight: 44, letterSpacing: -1.8 },
+    compactRow: { paddingTop: 22, paddingBottom: 10 },
     sticker: { position: 'absolute', right: -22, top: -26 },
   });

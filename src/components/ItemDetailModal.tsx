@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   Image,
   Modal,
   Platform,
@@ -16,7 +15,9 @@ import * as Haptics from 'expo-haptics';
 import { categoryAppearance, useWardrobeCategories } from '../lib/categories';
 import type { ClothingCategory, Item, Season } from '../types';
 import { SEASON_ICONS, seasons } from '../constants';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
+import { BrutalButton } from './Brutal';
+import { showAlert } from './AlertHost';
 
 type Props = {
   item: Item | null;
@@ -97,7 +98,7 @@ function ItemDetailSheet({
 
   const handleDeletePress = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    Alert.alert(
+    showAlert(
       'Remove Piece',
       hasCustomName
         ? `"${item.name}" will be deleted from your atelier.`
@@ -130,11 +131,13 @@ function ItemDetailSheet({
           {/* Close, Edit & Favorite Top Controls */}
           <View style={styles.topControls}>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close piece details"
               onPress={onClose}
               hitSlop={10}
               style={({ pressed }) => [styles.glassControlBtn, pressed && styles.pressed]}
             >
-              <Ionicons name="close" size={20} color="#FFFFFF" />
+              <Ionicons name="close" size={20} color="#111111" />
             </Pressable>
 
             <View style={styles.topRightControls}>
@@ -153,7 +156,7 @@ function ItemDetailSheet({
                 <Ionicons
                   name={isEditing ? 'checkmark' : 'pencil'}
                   size={18}
-                  color={isEditing ? c.gold : '#FFFFFF'}
+                  color="#111111"
                 />
               </Pressable>
 
@@ -170,7 +173,7 @@ function ItemDetailSheet({
                 <Ionicons
                   name={item.favorite ? 'heart' : 'heart-outline'}
                   size={20}
-                  color={item.favorite ? '#E0534C' : '#FFFFFF'}
+                  color="#111111"
                 />
               </Pressable>
             </View>
@@ -178,7 +181,7 @@ function ItemDetailSheet({
 
           <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
             {/* Hero Image */}
-            <View style={styles.heroImageWrap}>
+            <View style={[styles.heroImageWrap, { backgroundColor: categoryStyle.bg }]}>
               <Image source={{ uri: item.image }} style={styles.heroImage} resizeMode="contain" />
             </View>
 
@@ -187,7 +190,7 @@ function ItemDetailSheet({
               {isEditing ? (
                 /* Edit Form */
                 <View style={styles.editSection}>
-                  <Text style={styles.editHeaderTitle}>Edit Piece Details</Text>
+                  <Text style={styles.editHeaderTitle}>Edit piece</Text>
 
                   <Text style={styles.fieldLabel}>PIECE NAME</Text>
                   <TextInput
@@ -245,18 +248,8 @@ function ItemDetailSheet({
                   </ScrollView>
 
                   <View style={styles.editActionRow}>
-                    <Pressable
-                      onPress={() => setIsEditing(false)}
-                      style={[styles.editBtn, styles.editCancelBtn]}
-                    >
-                      <Text style={styles.editCancelText}>Cancel</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={handleSaveEdit}
-                      style={[styles.editBtn, styles.editSaveBtn]}
-                    >
-                      <Text style={styles.editSaveText}>Save Changes</Text>
-                    </Pressable>
+                    <BrutalButton label="Cancel" tone="paper" size="compact" onPress={() => setIsEditing(false)} style={styles.flex} />
+                    <BrutalButton label="Save changes" size="compact" onPress={handleSaveEdit} style={styles.flex} />
                   </View>
                 </View>
               ) : (
@@ -267,17 +260,13 @@ function ItemDetailSheet({
                     <View
                       style={[
                         styles.categoryBadge,
-                        {
-                          backgroundColor: categoryStyle.bg,
-                        },
+                        { backgroundColor: categoryStyle.bg },
                       ]}
                     >
                       <Text
                         style={[
                           styles.categoryBadgeText,
-                          {
-                            color: categoryStyle.color,
-                          },
+                          { color: '#111111' },
                         ]}
                       >
                         {item.category}
@@ -289,14 +278,14 @@ function ItemDetailSheet({
                         <Ionicons
                           name={SEASON_ICONS[item.season] || 'sparkles-outline'}
                           size={12}
-                          color={c.gold}
+                          color={c.onSurface}
                         />
                         <Text style={styles.seasonPillText}>{item.season}</Text>
                       </View>
                     )}
 
                     <View style={styles.wearCountPill}>
-                      <Ionicons name="time-outline" size={12} color={c.gold} />
+                      <Ionicons name="time-outline" size={12} color="#111111" />
                       <Text style={styles.wearCountText}>
                         {wearCount === 1 ? 'Worn 1 time' : `Worn ${wearCount} times`}
                       </Text>
@@ -307,45 +296,22 @@ function ItemDetailSheet({
 
                   {/* Actions Section */}
                   <View style={[styles.actionButtons, !hasCustomName && styles.actionButtonsOnly]}>
-                    <Pressable
-                      onPress={handleLogWornPress}
-                      style={({ pressed }) => [styles.wearTodayButton, pressed && styles.pressed]}
-                    >
-                      <Ionicons name="sparkles" size={16} color={c.gold} />
-                      <Text style={styles.wearTodayText}>Log as Worn Today</Text>
-                    </Pressable>
-
-                    <Pressable
+                    <BrutalButton label="Log as worn today" icon="sparkles" onPress={handleLogWornPress} stretch />
+                    <BrutalButton
+                      label={item.favorite ? 'Loved piece' : 'Add to favorites'}
+                      icon={item.favorite ? 'heart' : 'heart-outline'}
+                      tone={item.favorite ? 'pink' : 'paper'}
+                      accessibilityLabel={item.favorite ? 'Remove from favorites' : 'Add to favorites'}
                       onPress={handleFavoritePress}
-                      style={({ pressed }) => [
-                        styles.favoriteActionButton,
-                        item.favorite ? styles.favoriteActionActive : styles.favoriteActionInactive,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Ionicons
-                        name={item.favorite ? 'heart' : 'heart-outline'}
-                        size={18}
-                        color={item.favorite ? '#FFFFFF' : c.onSurface}
-                      />
-                      <Text
-                        style={[
-                          styles.favoriteActionText,
-                          item.favorite
-                            ? styles.favoriteActionTextActive
-                            : styles.favoriteActionTextInactive,
-                        ]}
-                      >
-                        {item.favorite ? 'Favorited Piece' : 'Add to Favorites'}
-                      </Text>
-                    </Pressable>
-
+                      stretch
+                    />
                     <Pressable
+                      accessibilityRole="button"
                       onPress={handleDeletePress}
                       style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
                     >
                       <Ionicons name="trash-outline" size={17} color={c.error} />
-                      <Text style={styles.deleteButtonText}>Delete Piece</Text>
+                      <Text style={styles.deleteButtonText}>Delete piece</Text>
                     </Pressable>
                   </View>
                 </>
@@ -368,13 +334,7 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 16,
       paddingVertical: Platform.OS === 'ios' ? 48 : 24,
     },
-    scrim: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-    },
+    scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
     cardModal: {
       width: '100%',
       maxWidth: 420,
@@ -382,8 +342,8 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.cardBg,
       borderRadius: shapes.xxl,
       overflow: 'hidden',
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       position: 'relative',
     },
     topControls: {
@@ -395,237 +355,104 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'space-between',
       zIndex: 10,
     },
-    topRightControls: {
-      flexDirection: 'row',
-      gap: 8,
-    },
+    topRightControls: { flexDirection: 'row', gap: 8 },
     glassControlBtn: {
       width: 40,
       height: 40,
       borderRadius: shapes.full,
-      backgroundColor: 'rgba(18, 16, 14, 0.65)',
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      backgroundColor: '#FFFFFF',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    glassControlActive: {
-      backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    },
-    glassFavoriteActive: {
-      backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    },
+    glassControlActive: { backgroundColor: c.lime },
+    glassFavoriteActive: { backgroundColor: c.pink },
     heroImageWrap: {
       width: '100%',
-      height: 380,
-      backgroundColor: c.cardBg,
+      height: 360,
       alignItems: 'center',
       justifyContent: 'center',
-      padding: 12,
+      padding: 28,
+      borderBottomWidth: brutal.border,
+      borderColor: c.ink,
     },
-    heroImage: {
-      width: '100%',
-      height: '100%',
-      backgroundColor: 'transparent',
-    },
-    infoContent: {
-      padding: 20,
-    },
-    pillsRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: 8,
-      marginBottom: 12,
-    },
+    heroImage: { width: '100%', height: '100%', backgroundColor: 'transparent' },
+    infoContent: { padding: 20 },
+    pillsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 14 },
     categoryBadge: {
-      backgroundColor: c.secondaryContainer,
-      borderRadius: shapes.xs,
-      paddingHorizontal: 8,
-      paddingVertical: 3.5,
+      borderRadius: shapes.full,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      paddingHorizontal: 11,
+      paddingVertical: 4,
     },
-    categoryBadgeText: {
-      fontFamily: fonts.bold,
-      color: c.onSecondaryContainer,
-      fontSize: 11,
-    },
+    categoryBadgeText: { fontFamily: fonts.extraBold, fontSize: 12 },
     seasonPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      backgroundColor: c.surfaceContainerHigh,
-      borderRadius: shapes.xs,
-      paddingHorizontal: 8,
-      paddingVertical: 3.5,
+      gap: 5,
+      backgroundColor: c.surface,
+      borderRadius: shapes.full,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      paddingHorizontal: 11,
+      paddingVertical: 4,
     },
-    seasonPillText: {
-      fontFamily: fonts.medium,
-      color: c.onSurfaceVariant,
-      fontSize: 11,
-    },
+    seasonPillText: { fontFamily: fonts.bold, color: c.onSurface, fontSize: 12 },
     wearCountPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      backgroundColor: c.goldContainer,
-      borderRadius: shapes.xs,
-      paddingHorizontal: 8,
-      paddingVertical: 3.5,
-    },
-    wearCountText: {
-      fontFamily: fonts.bold,
-      color: c.onPrimaryContainer,
-      fontSize: 11,
-    },
-    title: {
-      fontFamily: fonts.displayBold,
-      color: c.onSurface,
-      fontSize: 24,
-      letterSpacing: 0.2,
-      marginBottom: 16,
-    },
-    actionButtons: {
-      gap: 10,
-    },
-    actionButtonsOnly: {
-      marginTop: 4,
-    },
-    wearTodayButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      height: 46,
+      gap: 5,
+      backgroundColor: c.lime,
       borderRadius: shapes.full,
-      backgroundColor: c.surfaceContainerHigh,
-      borderWidth: 1,
-      borderColor: c.gold,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      paddingHorizontal: 11,
+      paddingVertical: 4,
     },
-    wearTodayText: {
-      fontFamily: fonts.bold,
-      color: c.onSurface,
-      fontSize: 13.5,
-    },
-    favoriteActionButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      height: 48,
-      borderRadius: shapes.full,
-    },
-    favoriteActionActive: {
-      backgroundColor: '#E0534C',
-    },
-    favoriteActionInactive: {
-      backgroundColor: c.surfaceContainerHigh,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-    },
-    favoriteActionText: {
-      fontFamily: fonts.bold,
-      fontSize: 14,
-    },
-    favoriteActionTextActive: {
-      color: '#FFFFFF',
-    },
-    favoriteActionTextInactive: {
-      color: c.onSurface,
-    },
+    wearCountText: { fontFamily: fonts.extraBold, color: '#111111', fontSize: 12 },
+    title: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 30, letterSpacing: -1.2, marginBottom: 16 },
+    actionButtons: { gap: 8 },
+    actionButtonsOnly: { marginTop: 4 },
     deleteButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
       height: 44,
-      borderRadius: shapes.full,
+      marginTop: 2,
     },
-    deleteButtonText: {
-      fontFamily: fonts.bold,
-      color: c.error,
-      fontSize: 13.5,
-    },
-    editSection: {
-      gap: 10,
-    },
-    editHeaderTitle: {
-      fontFamily: fonts.displayBold,
-      color: c.onSurface,
-      fontSize: 18,
-      marginBottom: 6,
-    },
-    fieldLabel: {
-      fontFamily: fonts.extraBold,
-      color: c.onSurface,
-      fontSize: 13,
-      marginTop: 6,
-    },
+    deleteButtonText: { fontFamily: fonts.bold, color: c.error, fontSize: 14 },
+    editSection: { gap: 10 },
+    editHeaderTitle: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 26, letterSpacing: -1, marginBottom: 4 },
+    fieldLabel: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 13, marginTop: 6 },
     editTextInput: {
-      height: 46,
-      borderRadius: shapes.md,
-      backgroundColor: c.surfaceContainerHigh,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      height: 48,
+      borderRadius: shapes.lg,
+      backgroundColor: c.surface,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       paddingHorizontal: 14,
       fontFamily: fonts.medium,
       color: c.onSurface,
-      fontSize: 14.5,
+      fontSize: 15,
     },
-    editCategoryRow: {
-      flexDirection: 'row',
-      gap: 6,
-      paddingVertical: 4,
-    },
+    editCategoryRow: { flexDirection: 'row', gap: 6, paddingVertical: 4 },
     editChip: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
+      paddingHorizontal: 13,
+      height: 36,
+      justifyContent: 'center',
       borderRadius: shapes.full,
-      backgroundColor: c.surfaceContainerHigh,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      backgroundColor: c.cardBg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       marginRight: 6,
     },
-    editChipSelected: {
-      backgroundColor: c.primary,
-      borderColor: c.primary,
-    },
-    editChipText: {
-      fontFamily: fonts.semiBold,
-      color: c.onSurfaceVariant,
-      fontSize: 12,
-    },
-    editChipTextSelected: {
-      fontFamily: fonts.bold,
-      color: c.onPrimary,
-    },
-    editActionRow: {
-      flexDirection: 'row',
-      gap: 10,
-      marginTop: 16,
-    },
-    editBtn: {
-      flex: 1,
-      height: 44,
-      borderRadius: shapes.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    editCancelBtn: {
-      backgroundColor: c.surfaceContainerHigh,
-    },
-    editCancelText: {
-      fontFamily: fonts.bold,
-      color: c.onSurfaceVariant,
-      fontSize: 13,
-    },
-    editSaveBtn: {
-      backgroundColor: c.primary,
-    },
-    editSaveText: {
-      fontFamily: fonts.bold,
-      color: c.onPrimary,
-      fontSize: 13,
-    },
-    pressed: {
-      opacity: 0.75,
-      transform: [{ scale: 0.98 }],
-    },
+    editChipSelected: { backgroundColor: c.lime, borderColor: '#111111' },
+    editChipText: { fontFamily: fonts.bold, color: c.onSurface, fontSize: 13 },
+    editChipTextSelected: { fontFamily: fonts.extraBold, color: '#111111' },
+    editActionRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
+    flex: { flex: 1 },
+    pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
   });

@@ -5,7 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import type { Item } from '../types';
 import { categoryAppearance, useWardrobeCategories } from '../lib/categories';
-import { fonts, shapes, useTheme, type Palette } from '../theme';
+import { brutal, fonts, shapes, useTheme, type Palette } from '../theme';
+import { BrutalButton } from './Brutal';
 
 type Props = {
   visible: boolean;
@@ -66,8 +67,8 @@ function CategorySheet({ items, onClose, onAdd, onRemove }: Omit<Props, 'visible
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>Categories</Text>
-            <Pressable accessibilityLabel="Close categories" accessibilityRole="button" onPress={onClose} style={styles.iconButton}>
-              <Ionicons name="close" size={22} color={c.onSurface} />
+            <Pressable accessibilityLabel="Close categories" accessibilityRole="button" onPress={onClose} hitSlop={8} style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}>
+              <Ionicons name="close" size={20} color={c.onSurface} />
             </Pressable>
           </View>
 
@@ -80,7 +81,7 @@ function CategorySheet({ items, onClose, onAdd, onRemove }: Omit<Props, 'visible
                 </Text>
               )}
               {affectedCount > 0 && (
-                <ScrollView showsVerticalScrollIndicator={false}>
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
                   {otherCategories.map((category) => (
                     <Pressable
                       key={category}
@@ -90,31 +91,28 @@ function CategorySheet({ items, onClose, onAdd, onRemove }: Omit<Props, 'visible
                         void Haptics.selectionAsync();
                         setDestination(category);
                       }}
-                      style={styles.row}
+                      style={[styles.row, destination === category && styles.rowSelected]}
                     >
-                      <Text style={styles.rowLabel}>{category}</Text>
+                      <Text style={[styles.rowLabel, destination === category && styles.rowLabelSelected]}>{category}</Text>
                       <Ionicons
-                        name={destination === category ? 'radio-button-on' : 'radio-button-off'}
-                        size={19}
-                        color={destination === category ? c.accent : c.onSurfaceVariant}
+                        name={destination === category ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={22}
+                        color={destination === category ? '#111111' : c.onSurfaceVariant}
                       />
                     </Pressable>
                   ))}
                 </ScrollView>
               )}
               <View style={styles.footer}>
-                <Pressable accessibilityRole="button" onPress={() => setRemoving(null)} style={styles.textButton}>
-                  <Text style={styles.cancelLabel}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !target }}
+                <BrutalButton label="Cancel" tone="paper" size="compact" onPress={() => setRemoving(null)} style={styles.flex} />
+                <BrutalButton
+                  label={affectedCount > 0 ? 'Move and remove' : 'Remove'}
+                  tone="pink"
+                  size="compact"
                   disabled={!target}
                   onPress={remove}
-                  style={[styles.primaryButton, styles.removeButton, !target && styles.disabled]}
-                >
-                  <Text style={styles.removeLabel}>{affectedCount > 0 ? 'Move and remove' : 'Remove category'}</Text>
-                </Pressable>
+                  style={styles.flex}
+                />
               </View>
             </>
           ) : (
@@ -132,25 +130,25 @@ function CategorySheet({ items, onClose, onAdd, onRemove }: Omit<Props, 'visible
                   maxLength={32}
                   style={styles.input}
                 />
-                <Pressable
-                  accessibilityRole="button"
+                <BrutalButton
+                  label="Add"
+                  icon="add"
+                  size="compact"
                   accessibilityLabel="Add category"
-                  accessibilityState={{ disabled: !canAdd }}
                   disabled={!canAdd}
                   onPress={add}
-                  style={[styles.primaryButton, !canAdd && styles.disabled]}
-                >
-                  <Text style={styles.primaryLabel}>Add</Text>
-                </Pressable>
+                />
               </View>
               {nameError && <Text accessibilityLiveRegion="polite" style={styles.error}>{nameError}</Text>}
-              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
                 {categories.map((category) => {
                   const count = counts.get(category) ?? 0;
                   const appearance = categoryAppearance(category, c);
                   return (
                     <View key={category} style={styles.row}>
-                      <Ionicons name={appearance.icon} size={19} color={appearance.color} />
+                      <View style={[styles.rowIcon, { backgroundColor: appearance.bg }]}>
+                        <Ionicons name={appearance.icon} size={18} color="#111111" />
+                      </View>
                       <View style={styles.rowCopy}>
                         <Text style={styles.rowLabel}>{category}</Text>
                         <Text style={styles.meta}>{count} {count === 1 ? 'piece' : 'pieces'}</Text>
@@ -164,9 +162,10 @@ function CategorySheet({ items, onClose, onAdd, onRemove }: Omit<Props, 'visible
                             setDestination(null);
                             setRemoving(category);
                           }}
-                          style={styles.iconButton}
+                          hitSlop={4}
+                          style={({ pressed }) => [styles.trashButton, pressed && styles.pressed]}
                         >
-                          <Ionicons name="trash-outline" size={19} color={c.error} />
+                          <Ionicons name="trash-outline" size={17} color="#111111" />
                         </Pressable>
                       )}
                     </View>
@@ -184,25 +183,84 @@ function CategorySheet({ items, onClose, onAdd, onRemove }: Omit<Props, 'visible
 
 const makeStyles = (c: Palette) => StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: c.scrim },
-  sheet: { maxHeight: '85%', paddingHorizontal: 20, paddingTop: 14, borderTopLeftRadius: shapes.xxl, borderTopRightRadius: shapes.xxl, backgroundColor: c.surface },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  title: { fontFamily: fonts.editorial, fontSize: 38, color: c.onSurface, flexShrink: 1 },
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  heading: { fontFamily: fonts.semiBold, fontSize: 17, color: c.onSurface, paddingBottom: 8 },
-  description: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: c.onSurfaceVariant, marginBottom: 12 },
-  addRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  input: { flex: 1, minHeight: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: c.outline, borderRadius: shapes.md, color: c.onSurface, fontFamily: fonts.medium },
-  primaryButton: { justifyContent: 'center', alignItems: 'center', minHeight: 46, paddingHorizontal: 16, borderRadius: shapes.lg, borderWidth: 2, borderColor: c.ink, backgroundColor: c.lime },
-  primaryLabel: { fontFamily: fonts.extraBold, fontSize: 15, color: '#111111' },
-  removeButton: { backgroundColor: c.errorContainer, flexShrink: 1 },
-  removeLabel: { fontFamily: fonts.semiBold, fontSize: 14, color: c.onErrorContainer, textAlign: 'center' },
-  disabled: { opacity: 0.45 },
-  error: { fontFamily: fonts.medium, fontSize: 12, color: c.error, marginBottom: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 56, paddingVertical: 5, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.outline },
-  rowCopy: { flex: 1, gap: 2 },
-  rowLabel: { fontFamily: fonts.medium, fontSize: 14, color: c.onSurface, flexShrink: 1 },
-  meta: { fontFamily: fonts.regular, fontSize: 12, color: c.onSurfaceVariant },
-  footer: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 12, marginTop: 12 },
-  textButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  cancelLabel: { fontFamily: fonts.semiBold, fontSize: 14, color: c.onSurfaceVariant },
+  sheet: {
+    maxHeight: '85%',
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    borderTopLeftRadius: shapes.xxl,
+    borderTopRightRadius: shapes.xxl,
+    borderWidth: brutal.border,
+    borderBottomWidth: 0,
+    borderColor: c.ink,
+    backgroundColor: c.surface,
+  },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  title: { fontFamily: fonts.extraBold, fontSize: 30, letterSpacing: -1.2, color: c.onSurface, flexShrink: 1 },
+  closeButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: brutal.border,
+    borderColor: c.ink,
+    backgroundColor: c.cardBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heading: { fontFamily: fonts.extraBold, fontSize: 20, letterSpacing: -0.5, color: c.onSurface, paddingBottom: 6 },
+  description: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 19, color: c.onSurfaceVariant, marginBottom: 12 },
+  addRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 12 },
+  input: {
+    flex: 1,
+    height: 44,
+    paddingHorizontal: 14,
+    borderWidth: brutal.border,
+    borderColor: c.ink,
+    borderRadius: shapes.lg,
+    backgroundColor: c.cardBg,
+    color: c.onSurface,
+    fontFamily: fonts.medium,
+    fontSize: 15,
+  },
+  error: { fontFamily: fonts.bold, fontSize: 12.5, color: c.error, marginBottom: 10 },
+  list: { gap: 8, paddingBottom: 8 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 58,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: shapes.lg,
+    borderWidth: brutal.border,
+    borderColor: c.ink,
+    backgroundColor: c.cardBg,
+  },
+  rowSelected: { backgroundColor: c.lime, borderColor: '#111111' },
+  rowIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: shapes.md,
+    borderWidth: brutal.border,
+    borderColor: '#111111',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowCopy: { flex: 1, gap: 1 },
+  rowLabel: { fontFamily: fonts.bold, fontSize: 15, color: c.onSurface, flexShrink: 1 },
+  rowLabelSelected: { color: '#111111' },
+  meta: { fontFamily: fonts.medium, fontSize: 12, color: c.onSurfaceVariant },
+  trashButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: brutal.border,
+    borderColor: '#111111',
+    backgroundColor: c.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footer: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  flex: { flex: 1 },
+  pressed: { opacity: 0.75 },
 });

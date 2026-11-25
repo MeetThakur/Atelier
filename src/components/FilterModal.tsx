@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SEASON_ICONS, seasons } from '../constants';
 import { formatSeason } from '../lib/format';
 import type { Season } from '../types';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
+import { BrutalButton } from './Brutal';
 
 type Props = {
   visible: boolean;
@@ -33,13 +34,14 @@ export function FilterModal({ visible, onClose, selectedSeason, onSeasonChange, 
               accessibilityRole="button"
               accessibilityLabel="Close season filter"
               onPress={onClose}
+              hitSlop={8}
               style={({ pressed }) => [styles.close, pressed && styles.pressed]}
             >
-              <Ionicons name="close" size={21} color={c.onSurface} />
+              <Ionicons name="close" size={20} color={c.onSurface} />
             </Pressable>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
             {options.map((season) => {
               const selected = selectedSeason === season;
               return (
@@ -67,18 +69,15 @@ export function FilterModal({ visible, onClose, selectedSeason, onSeasonChange, 
             })}
           </ScrollView>
 
-          <Pressable
-            accessibilityRole="button"
+          <BrutalButton
+            label={resultCount === 0 ? 'View results' : `Show ${resultCount} ${resultCount === 1 ? 'piece' : 'pieces'}`}
             onPress={() => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               onClose();
             }}
-            style={({ pressed }) => [styles.apply, pressed && styles.pressed]}
-          >
-            <Text style={styles.applyText}>
-              {resultCount === 0 ? 'View results' : `Show ${resultCount} ${resultCount === 1 ? 'piece' : 'pieces'}`}
-            </Text>
-          </Pressable>
+            stretch
+            style={styles.apply}
+          />
         </View>
       </View>
     </Modal>
@@ -89,30 +88,44 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: c.scrim },
     sheet: {
-      backgroundColor: c.surfaceContainerLow,
+      backgroundColor: c.surface,
       borderTopLeftRadius: shapes.xxl,
       borderTopRightRadius: shapes.xxl,
+      borderWidth: brutal.border,
+      borderBottomWidth: 0,
+      borderColor: c.ink,
       paddingHorizontal: 20,
-      paddingTop: 12,
+      paddingTop: 20,
       maxHeight: '78%',
     },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
-    title: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 32, letterSpacing: -1.3, flexShrink: 1 },
-    close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14 },
+    title: { fontFamily: fonts.extraBold, color: c.onSurface, fontSize: 30, letterSpacing: -1.2, flexShrink: 1 },
+    close: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    list: { gap: 8 },
     option: {
-      minHeight: 48,
+      minHeight: 52,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      paddingHorizontal: 10,
+      paddingHorizontal: 14,
       paddingVertical: 8,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderColor: c.outline,
+      borderRadius: shapes.lg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
     },
-    selected: { backgroundColor: c.lime, borderRadius: shapes.lg },
-    optionText: { flex: 1, fontFamily: fonts.medium, color: c.onSurface, fontSize: 14 },
+    selected: { backgroundColor: c.lime, borderColor: '#111111' },
+    optionText: { flex: 1, fontFamily: fonts.bold, color: c.onSurface, fontSize: 15 },
     selectedText: { fontFamily: fonts.extraBold, color: '#111111' },
-    apply: { minHeight: 52, marginTop: 16, borderRadius: shapes.lg, borderWidth: 2, borderColor: c.ink, backgroundColor: c.lime, alignItems: 'center', justifyContent: 'center' },
-    applyText: { fontFamily: fonts.extraBold, color: '#111111', fontSize: 15.5 },
-    pressed: { opacity: 0.68 },
+    apply: { marginTop: 16 },
+    pressed: { opacity: 0.75 },
   });

@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useTheme, fonts, shapes, type Palette } from '../../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../../theme';
 import type { Item, SavedOutfit } from '../../types';
 import { resolvePieceImage } from './canvasUtils';
 
@@ -40,6 +40,7 @@ export function SavedLooksModal({
       transparent
       animationType="slide"
       onRequestClose={onClose}
+      statusBarTranslucent
     >
       <View style={styles.modalBackdrop}>
         <Pressable
@@ -54,7 +55,8 @@ export function SavedLooksModal({
               accessibilityLabel="Close saved outfits modal"
               accessibilityRole="button"
               onPress={onClose}
-              style={styles.closeSavedBtn}
+              hitSlop={8}
+              style={({ pressed }) => [styles.closeSavedBtn, pressed && styles.pressed]}
             >
               <Ionicons name="close" size={20} color={c.onSurface} />
             </Pressable>
@@ -66,7 +68,9 @@ export function SavedLooksModal({
           >
             {savedOutfits.length === 0 ? (
               <View style={styles.emptySavedWrap}>
-                <Ionicons name="bookmark-outline" size={38} color={c.onSurfaceVariant} />
+                <View style={styles.emptyIcon}>
+                  <Ionicons name="bookmark" size={26} color="#111111" />
+                </View>
                 <Text style={styles.emptySavedTitle}>No saved looks yet</Text>
                 <Text style={styles.emptySavedText}>
                   Style an outfit on the canvas and tap Save to add it to your lookbook.
@@ -110,9 +114,10 @@ export function SavedLooksModal({
                           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                           onLoadOutfit(outfit);
                         }}
-                        style={[
+                        style={({ pressed }) => [
                           styles.loadOutfitBtn,
                           images.length === 0 && styles.btnDisabled,
+                          pressed && styles.pressed,
                         ]}
                       >
                         <Text style={styles.loadOutfitBtnText}>Load</Text>
@@ -124,9 +129,9 @@ export function SavedLooksModal({
                           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                           onDeleteOutfit(outfit.id);
                         }}
-                        style={styles.deleteOutfitBtn}
+                        style={({ pressed }) => [styles.deleteOutfitBtn, pressed && styles.pressed]}
                       >
-                        <Ionicons name="trash-outline" size={16} color={c.error} />
+                        <Ionicons name="trash-outline" size={16} color="#111111" />
                       </Pressable>
                     </View>
                   </View>
@@ -142,123 +147,91 @@ export function SavedLooksModal({
 
 function makeStyles(c: Palette) {
   return StyleSheet.create({
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: c.scrim,
-      justifyContent: 'flex-end',
-    },
+    modalBackdrop: { flex: 1, backgroundColor: c.scrim, justifyContent: 'flex-end' },
     savedModalCard: {
-      backgroundColor: c.surfaceContainer,
+      backgroundColor: c.surface,
       borderTopLeftRadius: shapes.xxl,
       borderTopRightRadius: shapes.xxl,
+      borderWidth: brutal.border,
+      borderBottomWidth: 0,
+      borderColor: c.ink,
       paddingHorizontal: 20,
       paddingTop: 20,
       paddingBottom: 36,
       maxHeight: '80%',
     },
-    savedModalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 16,
-      paddingBottom: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: c.outlineVariant,
-    },
-    savedModalTitle: {
-      fontFamily: fonts.editorial,
-      fontSize: 36,
-      color: c.onSurface,
-    },
+    savedModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+    savedModalTitle: { fontFamily: fonts.extraBold, fontSize: 30, letterSpacing: -1.2, color: c.onSurface },
     closeSavedBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: c.surfaceVariant,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    savedOutfitsList: {
-      gap: 12,
-      paddingBottom: 16,
-    },
-    emptySavedWrap: {
+    savedOutfitsList: { gap: 12, paddingBottom: 16 },
+    emptySavedWrap: { alignItems: 'center', paddingVertical: 36, gap: 8 },
+    emptyIcon: {
+      width: 58,
+      height: 58,
+      borderRadius: 29,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      backgroundColor: c.lime,
       alignItems: 'center',
-      paddingVertical: 36,
-      gap: 8,
+      justifyContent: 'center',
+      transform: [{ rotate: '-8deg' }],
     },
-    emptySavedTitle: {
-      fontFamily: fonts.semiBold,
-      fontSize: 16,
-      color: c.onSurface,
-      marginTop: 4,
-    },
-    emptySavedText: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-      textAlign: 'center',
-      paddingHorizontal: 24,
-    },
+    emptySavedTitle: { fontFamily: fonts.extraBold, fontSize: 19, letterSpacing: -0.5, color: c.onSurface, marginTop: 6 },
+    emptySavedText: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 19, color: c.onSurfaceVariant, textAlign: 'center', paddingHorizontal: 24 },
     savedOutfitCard: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       padding: 14,
-      borderRadius: shapes.md,
-      backgroundColor: c.surfaceVariant,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      borderRadius: shapes.lg,
+      backgroundColor: c.cardBg,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
     },
-    savedOutfitInfo: {
-      flex: 1,
-      marginRight: 12,
-    },
-    savedOutfitName: {
-      fontFamily: fonts.semiBold,
-      fontSize: 15,
-      color: c.onSurface,
-    },
-    savedOutfitDate: {
-      fontFamily: fonts.regular,
-      fontSize: 12,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
-    },
-    savedThumbsRow: {
-      flexDirection: 'row',
-      marginTop: 8,
-    },
+    savedOutfitInfo: { flex: 1, marginRight: 12 },
+    savedOutfitName: { fontFamily: fonts.extraBold, fontSize: 16, letterSpacing: -0.3, color: c.onSurface },
+    savedOutfitDate: { fontFamily: fonts.medium, fontSize: 12, color: c.onSurfaceVariant, marginTop: 2 },
+    savedThumbsRow: { flexDirection: 'row', marginTop: 10 },
     savedMiniThumb: {
-      width: 40,
-      height: 40,
-      borderRadius: shapes.xs,
+      width: 42,
+      height: 42,
+      borderRadius: shapes.sm,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       marginRight: 6,
       backgroundColor: c.imageBg,
     },
-    savedOutfitActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
+    savedOutfitActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     loadOutfitBtn: {
       paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: shapes.sm,
-      backgroundColor: c.primary,
+      height: 38,
+      justifyContent: 'center',
+      borderRadius: shapes.full,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      backgroundColor: c.lime,
     },
-    loadOutfitBtnText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 13,
-      color: c.onPrimary,
-    },
+    loadOutfitBtnText: { fontFamily: fonts.extraBold, fontSize: 13, color: '#111111' },
     deleteOutfitBtn: {
-      padding: 8,
-      borderRadius: shapes.sm,
-      backgroundColor: c.errorContainer,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
+      backgroundColor: c.pink,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    btnDisabled: {
-      opacity: 0.4,
-    },
+    btnDisabled: { opacity: 0.4 },
+    pressed: { opacity: 0.75 },
   });
 }

@@ -44,7 +44,7 @@ export function PieceDrawer({ items, onAddPiece }: Props) {
       {expanded && (
         <>
           <View style={styles.categories}>
-            <CategoryChips value={selectedCategory} onChange={setSelectedCategory} />
+            <CategoryChips dense value={selectedCategory} onChange={setSelectedCategory} />
           </View>
           <FlatList
             horizontal
@@ -82,13 +82,13 @@ export function PieceDrawer({ items, onAddPiece }: Props) {
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     drawer: { backgroundColor: c.surface },
-    toggle: { minHeight: 44, paddingHorizontal: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    toggle: { minHeight: 38, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     title: { fontFamily: fonts.extraBold, fontSize: 17, letterSpacing: -0.4, color: c.onSurface },
     titleCount: { color: c.accent },
-    categories: { marginHorizontal: 20 },
-    tray: { gap: 10, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 9 },
-    tile: { width: 76 },
-    image: { width: '100%', height: 64, borderRadius: shapes.lg - 2 },
+    categories: { marginHorizontal: 16 },
+    tray: { gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
+    tile: { width: 68 },
+    image: { width: '100%', height: 52, borderRadius: shapes.lg - 2 },
     imageFrame: { borderRadius: shapes.lg, borderWidth: brutal.border, borderColor: c.ink, padding: 4, overflow: 'hidden' },
     addMark: {
       position: 'absolute',

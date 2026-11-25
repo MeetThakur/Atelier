@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, FlatList, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -34,6 +34,7 @@ import type { AppTab, Category, Item, Season, SortMode } from './src/types';
 import { ThemeProvider, useTheme, useThemeMode, brutal, fonts, shapes, type Palette } from './src/theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { AlertHost, showAlert } from './src/components/AlertHost';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -81,7 +82,7 @@ function AtelierApp() {
 
   const [activeTab, setActiveTab] = useState<AppTab>('archive');
   const [canvasPieces, setCanvasPieces] = useState<CanvasPieceData[]>([]);
-  const [backdrop, setBackdrop] = useState<CanvasBackdrop>('silk');
+  const [backdrop, setBackdrop] = useState<CanvasBackdrop>('match');
   const [category, setCategory] = useState<Category>('All');
   const [season, setSeason] = useState<Season | 'All'>('All');
   const [query, setQuery] = useState('');
@@ -197,7 +198,7 @@ function AtelierApp() {
       const selected = photos.filter((photo): photo is string => photo !== null);
       if (selected.length > 0) setPhotoDraft(selected);
     } catch {
-      Alert.alert('Could not open photos', 'Try opening the camera or photo library again.');
+      showAlert('Could not open photos', 'Try opening the camera or photo library again.');
     } finally {
       setSelectingPhoto(null);
     }
@@ -505,6 +506,7 @@ export default function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AtelierApp />
+        <AlertHost />
       </ThemeProvider>
     </SafeAreaProvider>
   );

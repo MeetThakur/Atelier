@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -15,8 +13,10 @@ import * as Haptics from 'expo-haptics';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { exportFullBackup, importFullBackup } from '../lib/storage';
-import { useTheme, fonts, shapes, type Palette } from '../theme';
+import { useTheme, brutal, fonts, shapes, type Palette } from '../theme';
+import { BrutalButton } from './Brutal';
 import type { Wardrobe } from '../types';
+import { showAlert } from './AlertHost';
 
 type Props = {
   visible: boolean;
@@ -52,10 +52,10 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
         });
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
-        Alert.alert('Sharing Unavailable', 'File sharing is not available on this device.');
+        showAlert('Sharing Unavailable', 'File sharing is not available on this device.');
       }
     } catch {
-      Alert.alert('Export Failed', 'Could not generate wardrobe backup file.');
+      showAlert('Export Failed', 'Could not generate wardrobe backup file.');
     } finally {
       setIsExporting(false);
     }
@@ -63,7 +63,7 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
 
   const handleConfirmRestore = async () => {
     if (!importJsonText.trim()) {
-      Alert.alert('Empty Backup', 'Please paste the backup JSON data to restore.');
+      showAlert('Empty Backup', 'Please paste the backup JSON data to restore.');
       return;
     }
 
@@ -73,7 +73,7 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
 
       const result = await importFullBackup(importJsonText.trim());
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert(
+      showAlert(
         'Restore Complete',
         `Successfully restored ${result.items.length} wardrobe pieces and ${result.outfits.length} saved looks.`
       );
@@ -82,7 +82,7 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
       setImportJsonText('');
       onClose();
     } catch (err: any) {
-      Alert.alert('Restore Failed', err.message || 'Invalid or corrupted backup JSON data.');
+      showAlert('Restore Failed', err.message || 'Invalid or corrupted backup JSON data.');
     } finally {
       setIsImporting(false);
     }
@@ -104,15 +104,16 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
         <View style={styles.modalCard}>
           {/* Modal Header */}
           <View style={styles.modalHeader}>
-            <View>
-              <Text style={styles.modalTitle}>Wardrobe Backup & Sync</Text>
+            <View style={styles.headerText}>
+              <Text accessibilityRole="header" style={styles.modalTitle}>Backup</Text>
               <Text style={styles.modalSubtitle}>Export or restore your offline atelier data</Text>
             </View>
             <Pressable
               accessibilityLabel="Close backup modal"
               accessibilityRole="button"
               onPress={onClose}
-              style={styles.closeBtn}
+              hitSlop={8}
+              style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
             >
               <Ionicons name="close" size={20} color={c.onSurface} />
             </Pressable>
@@ -125,8 +126,8 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
             {/* Export Card */}
             <View style={styles.actionSectionCard}>
               <View style={styles.sectionIconRow}>
-                <View style={[styles.sectionIconWrap, { backgroundColor: c.goldContainer }]}>
-                  <Ionicons name="cloud-upload-outline" size={20} color={c.gold} />
+                <View style={[styles.sectionIconWrap, { backgroundColor: c.lime }]}>
+                  <Ionicons name="cloud-upload-outline" size={20} color="#111111" />
                 </View>
                 <View style={styles.sectionInfo}>
                   <Text style={styles.sectionTitle}>Export Wardrobe</Text>
@@ -136,29 +137,21 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
                 </View>
               </View>
 
-              <Pressable
+              <BrutalButton
+                label="Export JSON backup"
+                icon="share-outline"
                 accessibilityLabel="Export wardrobe backup"
-                accessibilityRole="button"
                 onPress={handleExport}
-                disabled={isExporting}
-                style={({ pressed }) => [styles.primaryActionBtn, pressed && styles.pressed]}
-              >
-                {isExporting ? (
-                  <ActivityIndicator size="small" color={c.onPrimary} />
-                ) : (
-                  <>
-                    <Ionicons name="share-outline" size={16} color={c.onPrimary} />
-                    <Text style={styles.primaryActionBtnText}>Export JSON Backup</Text>
-                  </>
-                )}
-              </Pressable>
+                busy={isExporting}
+                stretch
+              />
             </View>
 
             {/* Restore Card */}
             <View style={styles.actionSectionCard}>
               <View style={styles.sectionIconRow}>
-                <View style={[styles.sectionIconWrap, { backgroundColor: c.catTopsBg }]}>
-                  <Ionicons name="cloud-download-outline" size={20} color={c.catTops} />
+                <View style={[styles.sectionIconWrap, { backgroundColor: c.pink }]}>
+                  <Ionicons name="cloud-download-outline" size={20} color="#111111" />
                 </View>
                 <View style={styles.sectionInfo}>
                   <Text style={styles.sectionTitle}>Restore Wardrobe</Text>
@@ -169,18 +162,17 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
               </View>
 
               {!showRestoreInput ? (
-                <Pressable
+                <BrutalButton
+                  label="Paste backup data"
+                  icon="document-text-outline"
+                  tone="paper"
                   accessibilityLabel="Enter restore data"
-                  accessibilityRole="button"
                   onPress={() => {
                     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setShowRestoreInput(true);
                   }}
-                  style={({ pressed }) => [styles.secondaryActionBtn, pressed && styles.pressed]}
-                >
-                  <Ionicons name="document-text-outline" size={16} color={c.onSurface} />
-                  <Text style={styles.secondaryActionBtnText}>Paste Backup Data</Text>
-                </Pressable>
+                  stretch
+                />
               ) : (
                 <View style={styles.restoreInputBox}>
                   <TextInput
@@ -194,28 +186,23 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
                   />
 
                   <View style={styles.restoreActionsRow}>
-                    <Pressable
+                    <BrutalButton
+                      label="Cancel"
+                      tone="paper"
+                      size="compact"
                       accessibilityLabel="Cancel restore"
-                      accessibilityRole="button"
                       onPress={() => setShowRestoreInput(false)}
-                      style={[styles.smallBtn, styles.cancelRestoreBtn]}
-                    >
-                      <Text style={styles.cancelRestoreBtnText}>Cancel</Text>
-                    </Pressable>
-
-                    <Pressable
+                      style={styles.flex}
+                    />
+                    <BrutalButton
+                      label="Restore data"
+                      tone="pink"
+                      size="compact"
                       accessibilityLabel="Confirm restore"
-                      accessibilityRole="button"
                       onPress={handleConfirmRestore}
-                      disabled={isImporting}
-                      style={[styles.smallBtn, styles.confirmRestoreBtn]}
-                    >
-                      {isImporting ? (
-                        <ActivityIndicator size="small" color={c.onPrimary} />
-                      ) : (
-                        <Text style={styles.confirmRestoreBtnText}>Restore Data</Text>
-                      )}
-                    </Pressable>
+                      busy={isImporting}
+                      style={styles.flex}
+                    />
                   </View>
                 </View>
               )}
@@ -229,160 +216,69 @@ export function BackupModal({ visible, onClose, onRestoreSuccess }: Props) {
 
 function makeStyles(c: Palette) {
   return StyleSheet.create({
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: c.scrim,
-      justifyContent: 'flex-end',
-    },
+    modalBackdrop: { flex: 1, backgroundColor: c.scrim, justifyContent: 'flex-end' },
     modalCard: {
-      backgroundColor: c.surfaceContainer,
+      backgroundColor: c.surface,
       borderTopLeftRadius: shapes.xxl,
       borderTopRightRadius: shapes.xxl,
+      borderWidth: brutal.border,
+      borderBottomWidth: 0,
+      borderColor: c.ink,
       paddingHorizontal: 20,
       paddingTop: 20,
       paddingBottom: 36,
       maxHeight: '80%',
     },
-    modalHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 16,
-      paddingBottom: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: c.outlineVariant,
-    },
-    modalTitle: {
-      fontFamily: fonts.displaySemiBold,
-      fontSize: 20,
-      color: c.onSurface,
-    },
-    modalSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      color: c.onSurfaceVariant,
-      marginTop: 2,
-    },
+    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 18 },
+    headerText: { flex: 1 },
+    modalTitle: { fontFamily: fonts.extraBold, fontSize: 30, letterSpacing: -1.2, color: c.onSurface },
+    modalSubtitle: { fontFamily: fonts.medium, fontSize: 13, color: c.onSurfaceVariant, marginTop: 2 },
     closeBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: c.surfaceVariant,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
+      backgroundColor: c.cardBg,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    bodyScroll: {
-      gap: 16,
-      paddingBottom: 12,
-    },
+    bodyScroll: { gap: 16, paddingBottom: 12 },
     actionSectionCard: {
-      backgroundColor: c.surfaceVariant,
+      backgroundColor: c.cardBg,
       borderRadius: shapes.xl,
       padding: 16,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
     },
-    sectionIconRow: {
-      flexDirection: 'row',
-      gap: 12,
-      marginBottom: 14,
-    },
+    sectionIconRow: { flexDirection: 'row', gap: 12, marginBottom: 14 },
     sectionIconWrap: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      borderWidth: brutal.border,
+      borderColor: '#111111',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    sectionInfo: {
-      flex: 1,
-    },
-    sectionTitle: {
-      fontFamily: fonts.semiBold,
-      fontSize: 16,
-      color: c.onSurface,
-      marginBottom: 3,
-    },
-    sectionDesc: {
-      fontFamily: fonts.regular,
-      fontSize: 12.5,
-      color: c.onSurfaceVariant,
-      lineHeight: 17,
-    },
-    primaryActionBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      backgroundColor: c.primary,
-      paddingVertical: 12,
-      borderRadius: shapes.md,
-    },
-    primaryActionBtnText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 14,
-      color: c.onPrimary,
-    },
-    secondaryActionBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      backgroundColor: c.surfaceContainer,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
-      paddingVertical: 12,
-      borderRadius: shapes.md,
-    },
-    secondaryActionBtnText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 14,
-      color: c.onSurface,
-    },
-    restoreInputBox: {
-      marginTop: 8,
-      gap: 10,
-    },
+    sectionInfo: { flex: 1 },
+    sectionTitle: { fontFamily: fonts.extraBold, fontSize: 17, letterSpacing: -0.3, color: c.onSurface, marginBottom: 3 },
+    sectionDesc: { fontFamily: fonts.medium, fontSize: 13, color: c.onSurfaceVariant, lineHeight: 18 },
+    restoreInputBox: { marginTop: 4, gap: 12 },
     jsonInput: {
-      backgroundColor: c.surfaceContainer,
-      borderWidth: 1,
-      borderColor: c.outlineVariant,
+      backgroundColor: c.surface,
+      borderWidth: brutal.border,
+      borderColor: c.ink,
       borderRadius: shapes.md,
       padding: 12,
-      fontFamily: fonts.regular,
-      fontSize: 12,
-      color: c.onSurface,
-      minHeight: 90,
-      textAlignVertical: 'top',
-    },
-    restoreActionsRow: {
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
-      gap: 8,
-    },
-    smallBtn: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: shapes.sm,
-    },
-    cancelRestoreBtn: {
-      backgroundColor: c.surfaceContainer,
-    },
-    cancelRestoreBtnText: {
       fontFamily: fonts.medium,
       fontSize: 12,
       color: c.onSurface,
+      minHeight: 96,
+      textAlignVertical: 'top',
     },
-    confirmRestoreBtn: {
-      backgroundColor: c.primary,
-    },
-    confirmRestoreBtnText: {
-      fontFamily: fonts.semiBold,
-      fontSize: 12,
-      color: c.onPrimary,
-    },
-    pressed: {
-      opacity: 0.85,
-    },
+    restoreActionsRow: { flexDirection: 'row', gap: 10 },
+    flex: { flex: 1 },
+    pressed: { opacity: 0.8 },
   });
 }
