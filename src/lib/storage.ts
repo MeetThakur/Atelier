@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { STORAGE_KEY, WARDROBE_STORAGE_KEY, DEFAULT_CATEGORIES, OUTFITS_STORAGE_KEY, DAILY_LOGS_STORAGE_KEY } from '../constants';
+import { STORAGE_KEY, WARDROBE_STORAGE_KEY, DEFAULT_CATEGORIES, OUTFITS_STORAGE_KEY, DAILY_LOGS_STORAGE_KEY, PALETTES_STORAGE_KEY } from '../constants';
+import type { PiecePalette } from './palette';
 import type { Item, SavedOutfit, DailyLogEntry, Wardrobe, WardrobeBackup } from '../types';
 
 function normalizeWardrobe(items: Item[], storedCategories: readonly string[] = DEFAULT_CATEGORIES): Wardrobe {
@@ -35,12 +36,8 @@ export function saveWardrobe(wardrobe: Wardrobe): Promise<void> {
 }
 
 export async function loadOutfits(): Promise<SavedOutfit[]> {
-  try {
-    const raw = await AsyncStorage.getItem(OUTFITS_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as SavedOutfit[]) : [];
-  } catch {
-    return [];
-  }
+  const raw = await AsyncStorage.getItem(OUTFITS_STORAGE_KEY);
+  return raw ? (JSON.parse(raw) as SavedOutfit[]) : [];
 }
 
 export function saveOutfits(outfits: SavedOutfit[]): Promise<void> {
@@ -48,16 +45,25 @@ export function saveOutfits(outfits: SavedOutfit[]): Promise<void> {
 }
 
 export async function loadDailyLogs(): Promise<Record<string, DailyLogEntry>> {
+  const raw = await AsyncStorage.getItem(DAILY_LOGS_STORAGE_KEY);
+  return raw ? (JSON.parse(raw) as Record<string, DailyLogEntry>) : {};
+}
+
+export function saveDailyLogs(logs: Record<string, DailyLogEntry>): Promise<void> {
+  return AsyncStorage.setItem(DAILY_LOGS_STORAGE_KEY, JSON.stringify(logs));
+}
+
+export async function loadPalettes(): Promise<Record<string, PiecePalette>> {
   try {
-    const raw = await AsyncStorage.getItem(DAILY_LOGS_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, DailyLogEntry>) : {};
+    const raw = await AsyncStorage.getItem(PALETTES_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, PiecePalette>) : {};
   } catch {
     return {};
   }
 }
 
-export function saveDailyLogs(logs: Record<string, DailyLogEntry>): Promise<void> {
-  return AsyncStorage.setItem(DAILY_LOGS_STORAGE_KEY, JSON.stringify(logs));
+export function savePalettes(palettes: Record<string, PiecePalette>): Promise<void> {
+  return AsyncStorage.setItem(PALETTES_STORAGE_KEY, JSON.stringify(palettes));
 }
 
 export async function exportFullBackup(): Promise<string> {
@@ -78,21 +84,37 @@ export async function exportFullBackup(): Promise<string> {
   return JSON.stringify(backup, null, 2);
 }
 
-export async function importFullBackup(rawJson: string): Promise<Wardrobe & { outfits: SavedOutfit[]; dailyLogs: Record<string, DailyLogEntry> }> {
-  const parsed = JSON.parse(rawJson) as Partial<WardrobeBackup>;
-  if (!parsed || !Array.isArray(parsed.items)) {
-    throw new Error('Invalid backup file structure: missing items array');
+export type Snapshot = Wardrobe & { outfits: SavedOutfit[]; dailyLogs: Record<string, DailyLogEntry> };
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const hasText = (value: Record<string, unknown>, keys: string[]) => keys.every((key) => typeof value[key] === 'string');
+const isItem = (value: unknown) => isRecord(value) && hasText(value, ['id', 'name', 'category', 'image']);
+const isPiece = (value: unknown) =>
+  isRecord(value) && hasText(value, ['itemId', 'image', 'name', 'category']) && ['x', 'y', 'scale'].every((key) => value[key] === undefined || Number.isFinite(value[key]));
+const isLook = (value: unknown) => isRecord(value) && hasText(value, ['id', 'name']) && Array.isArray(value.pieces) && value.pieces.every(isPiece);
+const isLog = (value: unknown) => isRecord(value) && Array.isArray(value.pieceIds) && value.pieceIds.every((id) => typeof id === 'string');
+
+export function parseBackup(raw: string): Snapshot {
+  const parsed: unknown = JSON.parse(raw);
+  if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.items) || !parsed.items.every(isItem)) {
+    throw new Error('This file isn’t an Atelier backup.');
   }
+  const outfits = parsed.outfits ?? [];
+  const dailyLogs = parsed.dailyLogs ?? {};
+  if (!Array.isArray(outfits) || !outfits.every(isLook) || !isRecord(dailyLogs) || !Object.values(dailyLogs).every(isLog)) {
+    throw new Error('This backup is damaged.');
+  }
+  return {
+    ...normalizeWardrobe(parsed.items as Item[], Array.isArray(parsed.categories) ? parsed.categories : undefined),
+    outfits: outfits as SavedOutfit[],
+    dailyLogs: dailyLogs as Record<string, DailyLogEntry>,
+  };
+}
 
-  const wardrobe = normalizeWardrobe(parsed.items, Array.isArray(parsed.categories) ? parsed.categories : undefined);
-  const outfits = Array.isArray(parsed.outfits) ? (parsed.outfits as SavedOutfit[]) : [];
-  const dailyLogs = parsed.dailyLogs && typeof parsed.dailyLogs === 'object' ? (parsed.dailyLogs as Record<string, DailyLogEntry>) : {};
-
-  await Promise.all([
-    saveWardrobe(wardrobe),
-    saveOutfits(outfits),
-    saveDailyLogs(dailyLogs),
+export function saveSnapshot({ items, categories, outfits, dailyLogs }: Snapshot): Promise<void> {
+  return AsyncStorage.multiSet([
+    [WARDROBE_STORAGE_KEY, JSON.stringify({ items, categories })],
+    [OUTFITS_STORAGE_KEY, JSON.stringify(outfits)],
+    [DAILY_LOGS_STORAGE_KEY, JSON.stringify(dailyLogs)],
   ]);
-
-  return { ...wardrobe, outfits, dailyLogs };
 }

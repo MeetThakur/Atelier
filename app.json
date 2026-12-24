@@ -10,7 +10,7 @@
       "package": "com.atelier.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#C6F432"
+        "backgroundColor": "#141414"
       }
     },
     "plugins": [
@@ -18,12 +18,21 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
-          "backgroundColor": "#C6F432"
+          "imageWidth": 96,
+          "backgroundColor": "#141414"
         }
       ],
       "expo-font",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Atelier uses your photos to add clothes to your closet.",
+          "cameraPermission": "Atelier uses the camera to photograph your clothes.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-document-picker"
     ]
   }
 }

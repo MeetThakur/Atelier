@@ -6,10 +6,6 @@ import { fileURLToPath } from 'node:url';
 const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 fs.mkdirSync(outDir, { recursive: true });
 
-const INK = [17, 17, 17];
-const LIME = [198, 244, 50];
-const PINK = [255, 122, 182];
-
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -49,72 +45,53 @@ function encodePNG(size, pixels) {
   ]);
 }
 
-const ARM = 0.3;
-const THICK = 0.078;
-const BORDER = 0.026;
-const SHADOW = 0.042;
-const TILT = (-12 * Math.PI) / 180;
+const GROUND = [20, 20, 20];
+const BANDS = [
+  { until: 0.39, color: [242, 233, 215] },
+  { until: 0.83, color: [45, 77, 160] },
+  { until: 1, color: [203, 128, 62] },
+];
+const SAMPLES = 4;
 
-const arms = [0, 1, 2].map((index) => {
-  const angle = TILT + (index * Math.PI) / 3 + Math.PI / 2;
-  return [Math.cos(angle) * ARM, Math.sin(angle) * ARM];
-});
-
-function asterisk(x, y) {
-  let nearest = Infinity;
-  for (const [ax, ay] of arms) {
-    const t = Math.max(-1, Math.min(1, (x * ax + y * ay) / (ARM * ARM)));
-    nearest = Math.min(nearest, Math.hypot(x - t * ax, y - t * ay));
-  }
-  return nearest - THICK;
+function bandAt(x, y, box) {
+  const { left, top, width, height } = box;
+  if (x < left || x >= left + width || y < top || y >= top + height) return null;
+  if (Math.hypot(x - (left + width / 2), y - top) < width * 0.21) return null;
+  return BANDS.find((band) => (y - top) / height < band.until).color;
 }
 
-function cover(distance, pixel) {
-  return Math.max(0, Math.min(1, 0.5 - distance / pixel));
-}
-
-function over(base, color, alpha) {
-  const outAlpha = alpha + base[3] * (1 - alpha);
-  if (outAlpha === 0) return [0, 0, 0, 0];
-  return [
-    ...[0, 1, 2].map((i) => (color[i] * alpha + base[i] * base[3] * (1 - alpha)) / outAlpha),
-    outAlpha,
-  ];
-}
-
-function render(size, { background, scale, silhouette }) {
+function draw(size, scale, ground) {
+  const height = size * scale;
+  const width = height * 0.8;
+  const box = { left: (size - width) / 2, top: (size - height) / 2, width, height };
   const pixels = Buffer.alloc(size * size * 4);
-  const pixel = 1 / (size * scale);
-  const shift = silhouette ? 0 : SHADOW / 2;
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
-      const x = ((px + 0.5) / size - 0.5) / scale + shift;
-      const y = ((py + 0.5) / size - 0.5) / scale + shift;
-      let color = background ? [...background, 1] : [0, 0, 0, 0];
-      if (silhouette) {
-        color = over(color, INK, cover(asterisk(x, y) - BORDER, pixel));
-      } else {
-        color = over(color, INK, cover(asterisk(x - SHADOW, y - SHADOW) - BORDER, pixel));
-        const d = asterisk(x, y);
-        color = over(color, INK, cover(d - BORDER, pixel));
-        color = over(color, PINK, cover(d, pixel));
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      for (let sy = 0; sy < SAMPLES; sy++) {
+        for (let sx = 0; sx < SAMPLES; sx++) {
+          const color = bandAt(x + (sx + 0.5) / SAMPLES, y + (sy + 0.5) / SAMPLES, box) ?? ground;
+          if (!color) continue;
+          r += color[0];
+          g += color[1];
+          b += color[2];
+          a += 1;
+        }
       }
-      const offset = (py * size + px) * 4;
-      pixels[offset] = Math.round(color[0]);
-      pixels[offset + 1] = Math.round(color[1]);
-      pixels[offset + 2] = Math.round(color[2]);
-      pixels[offset + 3] = Math.round(color[3] * 255);
+      if (a === 0) continue;
+      const at = (y * size + x) * 4;
+      pixels[at] = Math.round(r / a);
+      pixels[at + 1] = Math.round(g / a);
+      pixels[at + 2] = Math.round(b / a);
+      pixels[at + 3] = Math.round((a / (SAMPLES * SAMPLES)) * 255);
     }
   }
-  return pixels;
+  return encodePNG(size, pixels);
 }
 
-function write(name, size, options) {
-  fs.writeFileSync(path.join(outDir, name), encodePNG(size, render(size, options)));
-}
-
-write('icon.png', 1024, { background: LIME, scale: 0.82 });
-write('adaptive-icon.png', 1024, { background: null, scale: 0.56 });
-write('splash-icon.png', 512, { background: null, scale: 1.18 });
-write('atelier-mark.png', 256, { background: null, scale: 1.22, silhouette: true });
-console.log('assets written to', outDir);
+fs.writeFileSync(path.join(outDir, 'icon.png'), draw(1024, 0.56, GROUND));
+fs.writeFileSync(path.join(outDir, 'adaptive-icon.png'), draw(1024, 0.42, null));
+fs.writeFileSync(path.join(outDir, 'splash-icon.png'), draw(512, 0.9, null));

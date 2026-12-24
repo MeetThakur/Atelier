@@ -1,43 +1,46 @@
 export type ClothingCategory = string;
-export type Category = string;
 
 export type Season = 'All-Season' | 'Spring' | 'Summer' | 'Fall' | 'Winter';
 
-export type SortMode = 'newest' | 'favorites' | 'name' | 'random';
+export type SortMode = 'newest' | 'color' | 'mostWorn' | 'leastWorn' | 'name' | 'random';
 
-export type AppTab = 'archive' | 'canvas' | 'stats';
+export type AppTab = 'today' | 'closet' | 'looks' | 'diary';
 
 export type Item = {
   id: string;
   name: string;
   category: ClothingCategory;
   image: string;
+  original?: string;
   favorite?: boolean;
   season?: Season;
   wearCount?: number;
   lastWornDate?: string;
 };
 
+export type LookPiece = {
+  itemId: string;
+  image: string;
+  name: string;
+  category: ClothingCategory;
+  x: number;
+  y: number;
+  scale: number;
+  rotation?: number;
+};
+
 export type SavedOutfit = {
   id: string;
   name: string;
   createdAt: string;
-  pieces: {
-    itemId: string;
-    image: string;
-    name: string;
-    category: ClothingCategory;
-    x: number;
-    y: number;
-    scale: number;
-  }[];
+  pieces: LookPiece[];
 };
 
-export type NewItemDraft = {
-  photoUris: string[];
+export type PieceDraft = {
+  photoUri: string;
   name: string;
   category: ClothingCategory;
-  season?: Season;
+  season: Season;
 };
 
 export type DailyLogEntry = {
