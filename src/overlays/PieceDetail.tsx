@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import * as Haptics from 'expo-haptics';
 import { seasons } from '../constants';
-import { relativeDay, todayKey } from '../lib/dates';
+import { relativeDay } from '../lib/dates';
 import { lookToPlaced } from '../lib/outfits';
 import { formatSeason, itemDisplayName } from '../lib/format';
 import { tonesFrom } from '../lib/tones';
@@ -14,15 +14,17 @@ import { useAtelier } from '../store/atelier';
 import { fonts, space, useTheme, useThemeMode } from '../theme';
 import type { Item, SavedOutfit } from '../types';
 import { showAlert } from '../ui/AlertHost';
+import { covered } from '../ui/covered';
 import { Button, Chip, IconButton } from '../ui/Button';
 import { Garment } from '../ui/Garment';
 import { LookFlat } from '../ui/LookFlat';
 import { Press } from '../ui/Press';
 import { Sheet } from '../ui/Sheet';
 import { Stage } from '../ui/Stage';
-import { showToast } from '../ui/Toast';
+import { dismissToast, showToast } from '../ui/Toast';
 import { Type } from '../ui/Type';
 import { useBack } from '../ui/useBack';
+import { useToday } from '../ui/useToday';
 
 export type Rect = { x: number; y: number; width: number; height: number };
 
@@ -38,13 +40,16 @@ type Props = {
 
 const OPEN = Easing.bezier(0.22, 1, 0.36, 1);
 
+export const MODEL_WAITING = { title: 'Not ready yet', message: 'The tool that removes backgrounds is still downloading. Check you’re online and try again in a minute.' };
+
 export function PieceDetail({ item, from, onClose, onOpenPiece, onOpenLook, onStyle, onRemove }: Props) {
   const c = useTheme();
   const { isDark } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const { palettes, wears, logs, looks, items, toggleFavorite, updateItem, setDay, liftItem } = useAtelier();
+  const { palettes, wears, logs, looks, items, toggleFavorite, updateItem, setDay, liftItem, discardPhotos } = useAtelier();
+  const today = useToday();
   const [editing, setEditing] = useState(false);
   const [lifting, setLifting] = useState(false);
 
@@ -63,6 +68,7 @@ export function PieceDetail({ item, from, onClose, onOpenPiece, onOpenLook, onSt
   const progress = useSharedValue(0);
   const drag = useSharedValue(0);
   const scroll = useSharedValue(0);
+  const pulling = useSharedValue(false);
   const closing = useSharedValue(false);
 
   useEffect(() => {
@@ -81,8 +87,9 @@ export function PieceDetail({ item, from, onClose, onOpenPiece, onOpenLook, onSt
   const pull = Gesture.Pan()
     .activeOffsetY(14)
     .failOffsetX([-24, 24])
+    .onBegin(() => pulling.set(scroll.get() <= 1))
     .onUpdate(({ translationY }) => {
-      if (scroll.get() <= 1) drag.set(Math.max(0, translationY));
+      if (pulling.get() && scroll.get() <= 1) drag.set(Math.max(0, translationY));
     })
     .onEnd(({ velocityY }) => {
       if (drag.get() > 110 || (velocityY > 900 && drag.get() > 20)) scheduleOnRN(close);
@@ -116,7 +123,7 @@ export function PieceDetail({ item, from, onClose, onOpenPiece, onOpenLook, onSt
     () => Object.keys(logs).filter((day) => logs[day].pieceIds.includes(item.id)).sort().at(-1) ?? item.lastWornDate,
     [logs, item.id, item.lastWornDate],
   );
-  const wornToday = logs[todayKey()]?.pieceIds.includes(item.id) ?? false;
+  const wornToday = logs[today]?.pieceIds.includes(item.id) ?? false;
   const inLooks = looks.filter((look) => look.pieces.some((piece) => piece.itemId === item.id));
   const companions = useMemo(() => {
     const together: Record<string, number> = {};
@@ -128,110 +135,123 @@ export function PieceDetail({ item, from, onClose, onOpenPiece, onOpenLook, onSt
   }, [logs, items, item.id]);
 
   const toggleToday = () => {
-    const today = logs[todayKey()]?.pieceIds ?? [];
+    const pieces = logs[today]?.pieceIds ?? [];
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setDay(todayKey(), wornToday ? today.filter((id) => id !== item.id) : [...today, item.id]);
+    setDay(today, wornToday ? pieces.filter((id) => id !== item.id) : [...pieces, item.id]);
     showToast(wornToday ? 'Taken off today' : 'Added to today');
   };
 
   const lift = async () => {
     setLifting(true);
-    const done = await liftItem(item);
+    const result = await liftItem(item);
     setLifting(false);
-    if (!done) showAlert('Couldn’t find the garment', 'A plain, contrasting background helps. Try photographing it flat on a bed or the floor.');
+    if (result === 'model') showAlert(MODEL_WAITING.title, MODEL_WAITING.message);
+    if (result === 'garment') showAlert('Couldn’t find the garment', 'A plain, contrasting background helps. Try photographing it flat on a bed or the floor.');
+  };
+
+  const useOriginal = () => {
+    const { image, original } = item;
+    dismissToast();
+    updateItem(item.id, { image: original, original: undefined });
+    showToast('Original photo restored', {
+      action: { label: 'Undo', onPress: () => updateItem(item.id, { image, original }) },
+      onExpire: () => discardPhotos([image]),
+    });
   };
 
   return (
     <View style={[StyleSheet.absoluteFill, styles.root]} accessibilityViewIsModal>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }, backdrop]}>
-        <View style={{ height: stageHeight + 40 }}>
-          <Stage color={tones.stage} />
-        </View>
-      </Animated.View>
+      <View style={styles.flex} {...covered(editing)}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }, backdrop]}>
+          <View style={{ height: stageHeight + 40 }}>
+            <Stage color={tones.stage} />
+          </View>
+        </Animated.View>
 
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: target.x, top: target.y, width: target.width, height: target.height }, hero]}>
-        <Garment uri={item.image} shadow={opaque ? 'soft' : 'lifted'} style={StyleSheet.absoluteFill} />
-      </Animated.View>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: target.x, top: target.y, width: target.width, height: target.height }, hero]}>
+          <Garment uri={item.image} shadow={opaque ? 'soft' : 'lifted'} style={StyleSheet.absoluteFill} />
+        </Animated.View>
 
-      <GestureDetector gesture={Gesture.Simultaneous(pull, Gesture.Native())}>
-        <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
-          <Animated.View style={content}>
-            <View style={{ height: stageHeight - 16 }} />
-            <View style={[styles.panel, { backgroundColor: c.bg, minHeight: height - stageHeight + 80, paddingBottom: insets.bottom + 40 }]}>
-              <View style={styles.titleRow}>
-                <Type variant="display" style={styles.flex}>{itemDisplayName(item)}</Type>
-                <IconButton
-                  icon="heart"
-                  label={item.favorite ? 'Remove from favourites' : 'Add to favourites'}
-                  filled={item.favorite}
-                  selected={Boolean(item.favorite)}
-                  background={c.surface}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    toggleFavorite(item.id);
-                  }}
-                />
-              </View>
-              <Type color={c.ink2} style={styles.meta}>
-                {item.category} · {formatSeason(item.season)}{'\n'}
-                {count === 0 ? 'Not worn yet' : `Worn ${count === 1 ? 'once' : `${count} times`}${lastWorn ? `, last ${relativeDay(lastWorn)}` : ''}`}
-              </Type>
+        <GestureDetector gesture={Gesture.Simultaneous(pull, Gesture.Native())}>
+          <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} bounces={false} overScrollMode="never">
+            <Animated.View style={content}>
+              <View style={{ height: stageHeight - 16 }} />
+              <View style={[styles.panel, { backgroundColor: c.bg, minHeight: height - stageHeight + 80, paddingBottom: insets.bottom + 40 }]}>
+                <View style={styles.titleRow}>
+                  <Type variant="display" style={styles.flex}>{itemDisplayName(item)}</Type>
+                  <IconButton
+                    icon="heart"
+                    label={item.favorite ? 'Remove from favourites' : 'Add to favourites'}
+                    filled={item.favorite}
+                    selected={Boolean(item.favorite)}
+                    background={c.surface}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      toggleFavorite(item.id);
+                    }}
+                  />
+                </View>
+                <Type color={c.ink2} style={styles.meta}>
+                  {item.category} · {formatSeason(item.season)}{'\n'}
+                  {count === 0 ? 'Not worn yet' : `Worn ${count === 1 ? 'once' : `${count} times`}${lastWorn ? `, last ${relativeDay(lastWorn)}` : ''}`}
+                </Type>
 
-              <View style={styles.actions}>
-                <Button label="Style it" icon="hanger" style={styles.flex} onPress={() => onStyle(item)} />
-                <Button label={wornToday ? 'Worn today' : 'Wear today'} icon={wornToday ? 'check' : undefined} tone="soft" style={styles.flex} onPress={toggleToday} />
-              </View>
+                <View style={styles.actions}>
+                  <Button label="Style it" icon="hanger" style={styles.flex} onPress={() => onStyle(item)} />
+                  <Button label={wornToday ? 'Worn today' : 'Wear today'} icon={wornToday ? 'check' : undefined} tone="soft" style={styles.flex} onPress={toggleToday} />
+                </View>
 
-              {opaque && (
-                <Press onPress={lift} disabled={lifting} style={[styles.lift, { backgroundColor: c.surface }]}>
-                  <View style={styles.flex}>
-                    <Type variant="label">{lifting ? 'Lifting it off the background…' : 'Remove the background'}</Type>
-                    <Type variant="small" color={c.ink2}>Done on your phone. The photo stays private.</Type>
-                  </View>
-                </Press>
-              )}
+                {opaque && (
+                  <Press onPress={lift} disabled={lifting} style={[styles.lift, { backgroundColor: c.surface }]}>
+                    <View style={styles.flex}>
+                      <Type variant="label">{lifting ? 'Lifting it off the background…' : 'Remove the background'}</Type>
+                      <Type variant="small" color={c.ink2}>Done on your phone. The photo stays private.</Type>
+                    </View>
+                  </Press>
+                )}
 
-              {inLooks.length > 0 && (
-                <Rail title={inLooks.length === 1 ? 'In one look' : `In ${inLooks.length} looks`}>
-                  {inLooks.map((look) => {
-                    const placed = lookToPlaced(look, items);
-                    return (
-                      <Press key={look.id} accessibilityLabel={`Open look ${look.name}`} onPress={() => onOpenLook(look)} style={[styles.lookTile, { backgroundColor: tones.tile }]}>
-                        <LookFlat placed={placed} width={104} height={142} shadow="none" />
+                {inLooks.length > 0 && (
+                  <Rail title={inLooks.length === 1 ? 'In one look' : `In ${inLooks.length} looks`}>
+                    {inLooks.map((look) => {
+                      const placed = lookToPlaced(look, items);
+                      return (
+                        <Press key={look.id} accessibilityLabel={`Open look ${look.name}`} onPress={() => onOpenLook(look)} style={[styles.lookTile, { backgroundColor: tones.tile }]}>
+                          <LookFlat placed={placed} width={104} height={142} shadow="none" />
+                        </Press>
+                      );
+                    })}
+                  </Rail>
+                )}
+
+                {companions.length > 0 && (
+                  <Rail title="Worn with">
+                    {companions.map((other) => (
+                      <Press key={other.id} accessibilityLabel={`Open ${itemDisplayName(other)}`} onPress={() => onOpenPiece(other)} style={[styles.pieceTile, { backgroundColor: tonesFrom(palettes[other.image]?.main, isDark).tile }]}>
+                        <Garment uri={other.image} style={styles.pieceImage} />
                       </Press>
-                    );
-                  })}
-                </Rail>
-              )}
+                    ))}
+                  </Rail>
+                )}
 
-              {companions.length > 0 && (
-                <Rail title="Worn with">
-                  {companions.map((other) => (
-                    <Press key={other.id} accessibilityLabel={`Open ${itemDisplayName(other)}`} onPress={() => onOpenPiece(other)} style={[styles.pieceTile, { backgroundColor: tonesFrom(palettes[other.image]?.main, isDark).tile }]}>
-                      <Garment uri={other.image} style={styles.pieceImage} />
-                    </Press>
-                  ))}
-                </Rail>
-              )}
+                {item.original && item.original !== item.image && (
+                  <Press onPress={useOriginal} style={[styles.lift, styles.restore, { backgroundColor: c.surface }]}>
+                    <Type variant="label">Use the original photo</Type>
+                  </Press>
+                )}
 
-              {item.original && item.original !== item.image && (
-                <Press onPress={() => { updateItem(item.id, { image: item.original, original: undefined }); showToast('Original photo restored'); }} style={[styles.lift, styles.restore, { backgroundColor: c.surface }]}>
-                  <Type variant="label">Use the original photo</Type>
-                </Press>
-              )}
-
-              <View style={styles.footerRow}>
-                <Button label="Edit details" icon="pencil" tone="soft" style={styles.flex} onPress={() => setEditing(true)} />
-                <Button label="Remove" icon="trash" tone="danger" style={styles.flex} onPress={() => onRemove(item)} />
+                <View style={styles.footerRow}>
+                  <Button label="Edit details" icon="pencil" tone="soft" style={styles.flex} onPress={() => setEditing(true)} />
+                  <Button label="Remove" icon="trash" tone="danger" style={styles.flex} onPress={() => onRemove(item)} />
+                </View>
               </View>
-            </View>
-          </Animated.View>
-        </Animated.ScrollView>
-      </GestureDetector>
+            </Animated.View>
+          </Animated.ScrollView>
+        </GestureDetector>
 
-      <Animated.View pointerEvents="box-none" style={[styles.topBar, { top: insets.top + 6 }, content]}>
-        <IconButton icon="close" label="Close" color={tones.ink} background={tones.veil} onPress={close} />
-      </Animated.View>
+        <Animated.View pointerEvents="box-none" style={[styles.topBar, { top: insets.top + 6 }, content]}>
+          <IconButton icon="close" label="Close" color={tones.ink} background={tones.veil} onPress={close} />
+        </Animated.View>
+      </View>
 
       {editing && <EditSheet item={item} onClose={() => setEditing(false)} onSave={(changes) => updateItem(item.id, changes)} />}
     </View>

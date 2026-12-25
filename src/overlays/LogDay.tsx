@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { FadeOut, ReduceMotion, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { dayAndMonth, parseKey, todayKey, weekday } from '../lib/dates';
+import { dayAndMonth, parseKey, weekday } from '../lib/dates';
 import { itemDisplayName, plural } from '../lib/format';
 import { leadColor, lookToPlaced } from '../lib/outfits';
 import { tonesFrom } from '../lib/tones';
@@ -18,6 +18,7 @@ import { Press } from '../ui/Press';
 import { showToast } from '../ui/Toast';
 import { Type } from '../ui/Type';
 import { useBack } from '../ui/useBack';
+import { useToday } from '../ui/useToday';
 
 export function LogDay({ day, onClose }: { day: string; onClose: () => void }) {
   const c = useTheme();
@@ -28,6 +29,7 @@ export function LogDay({ day, onClose }: { day: string; onClose: () => void }) {
   const [chosen, setChosen] = useState<string[]>(() => (logs[day]?.pieceIds ?? []).filter((id) => items.some((item) => item.id === id)));
   const [gone] = useState(() => (logs[day]?.pieceIds ?? []).filter((id) => !items.some((item) => item.id === id)));
   const [category, setCategory] = useState<string | null>(null);
+  const today = useToday();
   useBack(onClose);
 
   const date = parseKey(day);
@@ -60,7 +62,7 @@ export function LogDay({ day, onClose }: { day: string; onClose: () => void }) {
           <View style={{ paddingTop: insets.top + 6 }}>
             <View style={styles.bar}>
               <View style={styles.flex}>
-                <Type variant="display">{day === todayKey() ? 'Today' : weekday(date)}</Type>
+                <Type variant="display">{day === today ? 'Today' : weekday(date)}</Type>
                 <Type color={c.ink2}>{dayAndMonth(date)}. Tap what you wore.</Type>
               </View>
               <IconButton icon="close" label="Close" onPress={onClose} />

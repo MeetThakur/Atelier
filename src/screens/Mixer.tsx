@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing, interpolate, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
@@ -48,9 +48,25 @@ export function Rail({ ref, role, label, items, startIndex, width, height, step,
   const inset = (width - step) / 2;
   const count = items.length;
 
+  const wanted = useRef(startIndex);
+  const order = useMemo(() => items.map((item) => item?.id ?? '').join(), [items]);
+  const shown = useRef(order);
+
   useEffect(() => {
     latest.current = onChange;
-  }, [onChange]);
+    wanted.current = startIndex;
+  }, [onChange, startIndex]);
+
+  const jump = useCallback((index: number) => {
+    x.set(index * step);
+    list.current?.scrollToOffset({ offset: index * step, animated: false });
+  }, [list, step, x]);
+
+  useEffect(() => {
+    if (shown.current === order) return;
+    shown.current = order;
+    jump(wanted.current);
+  }, [order, jump]);
 
   const report = useCallback((index: number) => latest.current(index), []);
   const onScroll = useAnimatedScrollHandler(({ contentOffset }) => x.set(contentOffset.x));
@@ -74,10 +90,11 @@ export function Rail({ ref, role, label, items, startIndex, width, height, step,
 
   useImperativeHandle(ref, () => ({
     spinTo: (index, duration) => {
+      if (reduced) return jump(index);
       spin.set(x.get());
-      spin.set(withTiming(index * step, { duration: reduced ? 0 : duration, easing: Easing.bezier(0.16, 0.84, 0.24, 1) }, () => spin.set(-1)));
+      spin.set(withTiming(index * step, { duration, easing: Easing.bezier(0.16, 0.84, 0.24, 1) }, () => spin.set(-1)));
     },
-  }), [reduced, spin, step, x]);
+  }), [jump, reduced, spin, step, x]);
 
   if (items.every((item) => item === null)) {
     return (

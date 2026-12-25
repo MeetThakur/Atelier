@@ -15,7 +15,7 @@ import { Press } from '../ui/Press';
 import { Sheet } from '../ui/Sheet';
 import { showToast } from '../ui/Toast';
 import { Type } from '../ui/Type';
-import { Field } from './PieceDetail';
+import { Field, MODEL_WAITING } from './PieceDetail';
 
 const MODES: { id: ThemeMode; label: string }[] = [
   { id: 'system', label: 'Match phone' },
@@ -29,19 +29,22 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const { items, categories, palettes, liftItem, exportBackup, restore } = useAtelier();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<'export' | 'restore' | 'clean' | null>(null);
-  const [cleaned, setCleaned] = useState(0);
+  const [cleaning, setCleaning] = useState({ done: 0, total: 0 });
   const cluttered = items.filter((item) => palettes[item.image] && !palettes[item.image].cutout);
 
   const clean = async () => {
     setBusy('clean');
-    setCleaned(0);
     let done = 0;
-    for (const item of cluttered) {
-      if (await liftItem(item)) done++;
-      setCleaned((count) => count + 1);
+    let waiting = false;
+    for (let i = 0; i < cluttered.length && !waiting; i++) {
+      setCleaning({ done: i, total: cluttered.length });
+      const result = await liftItem(cluttered[i]);
+      if (result === 'done') done++;
+      waiting = result === 'model';
     }
     setBusy(null);
-    if (done > 0) showToast(`${plural(done, 'photo')} cleaned up`);
+    if (waiting) showAlert(MODEL_WAITING.title, MODEL_WAITING.message);
+    else if (done > 0) showToast(`${plural(done, 'photo')} cleaned up`);
     else showAlert('No garments found', 'Those photos need a plainer background. Try photographing the pieces flat on a bed or the floor.');
   };
 
@@ -104,10 +107,10 @@ export function Settings({ onClose }: { onClose: () => void }) {
       </Field>
       <View style={[styles.rows, { borderColor: c.line }]}>
         <Row title="Categories" note={categories.join(', ')} onPress={() => setEditing(true)} />
-        {cluttered.length > 0 && (
+        {(cluttered.length > 0 || busy === 'clean') && (
           <Row
-            title={busy === 'clean' ? `Cleaning up ${Math.min(cleaned + 1, cluttered.length)} of ${cluttered.length}` : 'Clean up photos'}
-            note={`Remove the background from ${plural(cluttered.length, 'photo')}`}
+            title={busy === 'clean' ? `Cleaning up ${cleaning.done + 1} of ${cleaning.total}` : 'Clean up photos'}
+            note={busy === 'clean' ? 'Keep this open until it finishes.' : `Remove the background from ${plural(cluttered.length, 'photo')}`}
             disabled={busy !== null}
             onPress={clean}
           />

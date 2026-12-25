@@ -16,6 +16,7 @@ import { fonts, space, useTheme, useThemeMode } from '../theme';
 import type { Item, SavedOutfit } from '../types';
 import { showAlert } from '../ui/AlertHost';
 import { Button, IconButton } from '../ui/Button';
+import { covered } from '../ui/covered';
 import { Garment } from '../ui/Garment';
 import { Press } from '../ui/Press';
 import { Sheet, useSheetClose } from '../ui/Sheet';
@@ -116,8 +117,11 @@ export function Board({ look, onClose, onSaved }: Props) {
     setSelected(null);
   };
 
-  const move = (id: string, transform: Transform) =>
-    change((current) => current.map((piece) => (piece.id === id ? { ...piece, ...transform } : piece)));
+  const move = (id: string, transform: Transform) => {
+    const piece = board.find((candidate) => candidate.id === id);
+    if (!piece || (['x', 'y', 'scale', 'rotation'] as const).every((key) => piece[key] === transform[key])) return;
+    change((current) => current.map((other) => (other.id === id ? { ...other, ...transform } : other)));
+  };
 
   const restack = (id: string, front: boolean) => {
     void Haptics.selectionAsync();
@@ -145,60 +149,62 @@ export function Board({ look, onClose, onSaved }: Props) {
 
   return (
     <Animated.View entering={SlideInDown.duration(380).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(180).reduceMotion(ReduceMotion.System)} style={[StyleSheet.absoluteFill, styles.root, { backgroundColor: c.bg }]} accessibilityViewIsModal>
-      <View style={styles.flex}>
-        <Stage color={tones.stage} originY={0.5} />
-        <View style={[styles.bar, { paddingTop: insets.top + 6 }]}>
-          <IconButton icon="close" label="Close board" color={tones.ink} onPress={leave} style={styles.first} />
-          <View style={styles.flex} />
-          <IconButton icon="undo" label="Undo" color={tones.ink} disabled={history.length === 0} onPress={undo} />
-          <IconButton icon="shuffle" label="Suggest an outfit" color={tones.ink} onPress={shuffle} />
-          <Button label="Save" ink={tones.ink} disabled={board.length === 0} onPress={() => setNaming(true)} style={styles.save} />
+      <View style={styles.flex} {...covered(naming)}>
+        <View style={styles.flex}>
+          <Stage color={tones.stage} originY={0.5} />
+          <View style={[styles.bar, { paddingTop: insets.top + 6 }]}>
+            <IconButton icon="close" label="Close board" color={tones.ink} onPress={leave} style={styles.first} />
+            <View style={styles.flex} />
+            <IconButton icon="undo" label="Undo" color={tones.ink} disabled={history.length === 0} onPress={undo} />
+            <IconButton icon="shuffle" label="Suggest an outfit" color={tones.ink} onPress={shuffle} />
+            <Button label="Save" ink={tones.ink} disabled={board.length === 0} onPress={() => setNaming(true)} style={styles.save} />
+          </View>
+
+          <GestureDetector gesture={Gesture.Tap().onEnd(() => scheduleOnRN(setSelected, null))}>
+            <View style={styles.flex} onLayout={onLayout}>
+              {pieces !== null && board.length === 0 && (
+                <Animated.View entering={FadeIn.reduceMotion(ReduceMotion.System)} style={styles.hint} pointerEvents="none">
+                  <Type variant="title" center color={tones.ink}>Tap a piece to lay it out</Type>
+                  <Type center color={tones.ink2} style={styles.hintText}>Drag to move it. Pinch to resize. Twist with two fingers to turn it.</Type>
+                </Animated.View>
+              )}
+              {board.map((piece) => (
+                <Draggable key={piece.id} piece={piece} selected={piece.id === selected} ink={tones.ink} onSelect={setSelected} onMove={move} />
+              ))}
+            </View>
+          </GestureDetector>
+
+          {active && (
+            <Animated.View entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.System)} style={[styles.tools, { backgroundColor: c.bar }]}>
+              <IconButton icon="front" label="Bring to front" color={c.barActive} onPress={() => restack(active.id, true)} />
+              <IconButton icon="back" label="Send to back" color={c.barActive} onPress={() => restack(active.id, false)} />
+              <IconButton icon="trash" label={`Take ${active.name} off the board`} color={c.barActive} onPress={() => remove(active.id)} />
+            </Animated.View>
+          )}
         </View>
 
-        <GestureDetector gesture={Gesture.Tap().onEnd(() => scheduleOnRN(setSelected, null))}>
-          <View style={styles.flex} onLayout={onLayout}>
-            {pieces !== null && board.length === 0 && (
-              <Animated.View entering={FadeIn.reduceMotion(ReduceMotion.System)} style={styles.hint} pointerEvents="none">
-                <Type variant="title" center color={tones.ink}>Tap a piece to lay it out</Type>
-                <Type center color={tones.ink2} style={styles.hintText}>Drag to move it. Pinch to resize. Twist with two fingers to turn it.</Type>
-              </Animated.View>
-            )}
-            {board.map((piece) => (
-              <Draggable key={piece.id} piece={piece} selected={piece.id === selected} ink={tones.ink} onSelect={setSelected} onMove={move} />
+        <View style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+            {[null, ...categories.filter((name) => items.some((item) => item.category === name))].map((name) => (
+              <Press key={name ?? 'all'} accessibilityRole="tab" accessibilityLabel={name ?? 'All'} accessibilityState={{ selected: name === category }} onPress={() => setCategory(name)} style={styles.tab}>
+                <Type variant="label" color={name === category ? c.ink : c.ink2}>{name ?? 'All'}</Type>
+              </Press>
             ))}
-          </View>
-        </GestureDetector>
-
-        {active && (
-          <Animated.View entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.System)} style={[styles.tools, { backgroundColor: c.bar }]}>
-            <IconButton icon="front" label="Bring to front" color={c.barActive} onPress={() => restack(active.id, true)} />
-            <IconButton icon="back" label="Send to back" color={c.barActive} onPress={() => restack(active.id, false)} />
-            <IconButton icon="trash" label={`Take ${active.name} off the board`} color={c.barActive} onPress={() => remove(active.id)} />
-          </Animated.View>
-        )}
-      </View>
-
-      <View style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-          {[null, ...categories.filter((name) => items.some((item) => item.category === name))].map((name) => (
-            <Press key={name ?? 'all'} accessibilityRole="tab" accessibilityLabel={name ?? 'All'} accessibilityState={{ selected: name === category }} onPress={() => setCategory(name)} style={styles.tab}>
-              <Type variant="label" color={name === category ? c.ink : c.ink2}>{name ?? 'All'}</Type>
-            </Press>
-          ))}
-        </ScrollView>
-        <Animated.FlatList
-          horizontal
-          data={tray}
-          keyExtractor={(item) => item.id}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tray}
-          initialNumToRender={6}
-          renderItem={({ item }) => (
-            <Press accessibilityLabel={`Add ${itemDisplayName(item)}`} onPress={() => add(item)} style={[styles.trayTile, { width: width * 0.235, backgroundColor: tonesFrom(palettes[item.image]?.main, isDark).tile }]}>
-              <Garment uri={item.image} style={styles.trayImage} />
-            </Press>
-          )}
-        />
+          </ScrollView>
+          <Animated.FlatList
+            horizontal
+            data={tray}
+            keyExtractor={(item) => item.id}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tray}
+            initialNumToRender={6}
+            renderItem={({ item }) => (
+              <Press accessibilityLabel={`Add ${itemDisplayName(item)}`} onPress={() => add(item)} style={[styles.trayTile, { width: width * 0.235, backgroundColor: tonesFrom(palettes[item.image]?.main, isDark).tile }]}>
+                <Garment uri={item.image} style={styles.trayImage} />
+              </Press>
+            )}
+          />
+        </View>
       </View>
 
       {naming && <NameSheet initial={look?.name ?? ''} title={look ? 'Save changes' : 'Name this look'} onClose={() => setNaming(false)} onSave={save} />}
@@ -243,6 +249,7 @@ const Draggable = memo(function Draggable({ piece, selected, ink, onSelect, onMo
   const startScale = useSharedValue(piece.scale);
   const startRotation = useSharedValue(piece.rotation);
   const held = useSharedValue(0);
+  const moving = useSharedValue(0);
 
   useEffect(() => {
     x.set(piece.x);
@@ -257,14 +264,21 @@ const Draggable = memo(function Draggable({ piece, selected, ink, onSelect, onMo
     if (step) onMove(piece.id, { x: piece.x, y: piece.y, scale: piece.scale, rotation: piece.rotation, ...step(piece) });
   };
 
+  const begin = () => {
+    'worklet';
+    moving.set(moving.get() + 1);
+  };
   const commit = () => {
     'worklet';
+    moving.set(Math.max(0, moving.get() - 1));
+    if (moving.get() > 0) return;
     scheduleOnRN(onMove, piece.id, { x: x.get(), y: y.get(), scale: scale.get(), rotation: rotation.get() });
   };
 
   const pan = Gesture.Pan()
     .minDistance(3)
     .onStart(() => {
+      begin();
       held.set(withSpring(1, { damping: 18, stiffness: 300 }));
       scheduleOnRN(onSelect, piece.id);
     })
@@ -275,11 +289,17 @@ const Draggable = memo(function Draggable({ piece, selected, ink, onSelect, onMo
     .onEnd(commit)
     .onFinalize(() => held.set(withSpring(0, { damping: 18, stiffness: 300 })));
   const pinch = Gesture.Pinch()
-    .onStart(() => startScale.set(scale.get()))
+    .onStart(() => {
+      begin();
+      startScale.set(scale.get());
+    })
     .onUpdate(({ scale: factor }) => scale.set(Math.min(4, Math.max(0.35, startScale.get() * factor))))
     .onEnd(commit);
   const twist = Gesture.Rotation()
-    .onStart(() => startRotation.set(rotation.get()))
+    .onStart(() => {
+      begin();
+      startRotation.set(rotation.get());
+    })
     .onUpdate(({ rotation: radians }) => {
       const next = startRotation.get() + (radians * 180) / Math.PI;
       rotation.set(Math.abs(next) < 3.5 ? 0 : next);

@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { dayAndMonth, shortDate, todayKey, weekday, weekOf } from '../lib/dates';
+import { dayAndMonth, parseKey, shortDate, weekday, weekOf } from '../lib/dates';
 import { hexToLch } from '../lib/oklch';
 import { arrange, leadColor, placedToLook, suggestOutfit } from '../lib/outfits';
 import { roleOf, type Role } from '../lib/roles';
@@ -19,11 +19,22 @@ import { Silhouette } from '../ui/Silhouette';
 import { Stage } from '../ui/Stage';
 import { dismissToast, showToast } from '../ui/Toast';
 import { Type } from '../ui/Type';
+import { useToday } from '../ui/useToday';
 import { dayColors, dayPieces } from './dayColors';
 import { Rail, type RailHandle } from './Mixer';
 import { Welcome } from './Welcome';
 
-type Picks = Record<Role, string | null>;
+type Pick = { id: string | null; index: number };
+type Picks = Record<Role, Pick>;
+
+const NONE: Pick = { id: null, index: 0 };
+
+const pickOf = (item: Item, list: (Item | null)[]): Pick => ({ id: item.id, index: Math.max(0, list.findIndex((other) => other?.id === item.id)) });
+
+const place = (pick: Pick, list: (Item | null)[]): number => {
+  const found = list.findIndex((item) => (item?.id ?? null) === pick.id);
+  return found >= 0 ? found : Math.max(0, Math.min(pick.index, list.length - 1));
+};
 
 type Props = {
   seed: { item: Item; token: number } | null;
@@ -52,16 +63,16 @@ function Dressing({ seed, onOpenPiece, onOpenSettings, onOpenDiary, onAdd }: Omi
 
   const groups = useMemo(() => {
     const by = (role: Role) => items.filter((item) => roleOf(item.category) === role);
-    return { top: by('top'), bottom: by('bottom'), full: by('full'), shoes: by('shoes'), extra: by('extra') };
+    const rails: Record<Role, (Item | null)[]> = { top: by('top'), bottom: by('bottom'), full: by('full'), shoes: by('shoes'), extra: [null, ...by('extra')] };
+    return rails;
   }, [items]);
-  const extras = useMemo<(Item | null)[]>(() => [null, ...groups.extra], [groups.extra]);
 
   const [start] = useState(() => {
     const suggested = suggestOutfit(items);
-    const chosen: Picks = { top: null, bottom: null, full: null, shoes: null, extra: null };
-    for (const item of seed ? [...suggested, seed.item] : suggested) chosen[roleOf(item.category)] = item.id;
+    const chosen: Picks = { top: NONE, bottom: NONE, full: NONE, shoes: NONE, extra: NONE };
+    for (const item of seed ? [...suggested, seed.item] : suggested) chosen[roleOf(item.category)] = pickOf(item, groups[roleOf(item.category)]);
     const seedRole = seed ? roleOf(seed.item.category) : null;
-    return { chosen, onePiece: seedRole === 'full' || (seedRole !== 'top' && seedRole !== 'bottom' && chosen.full !== null) };
+    return { chosen, onePiece: seedRole === 'full' || (seedRole !== 'top' && seedRole !== 'bottom' && chosen.full.id !== null) };
   });
   const [onePiece, setOnePiece] = useState(start.onePiece);
   const [picks, setPicks] = useState<Picks>(start.chosen);
@@ -75,17 +86,14 @@ function Dressing({ seed, onOpenPiece, onOpenSettings, onOpenDiary, onAdd }: Omi
   const shoesRail = useRef<RailHandle>(null);
   const extraRail = useRef<RailHandle>(null);
 
-  const find = useCallback((slot: Role): Item | null => {
-    const chosen = groups[slot].find((item) => item.id === picks[slot]);
-    return chosen ?? (slot === 'extra' ? null : groups[slot][0] ?? null);
-  }, [groups, picks]);
+  const find = useCallback((slot: Role): Item | null => groups[slot][place(picks[slot], groups[slot])] ?? null, [groups, picks]);
 
   const outfit = useMemo(() => {
     const slots: Role[] = onePiece ? ['full', 'shoes', 'extra'] : ['top', 'bottom', 'shoes', 'extra'];
     return slots.map(find).filter((item): item is Item => item !== null);
   }, [find, onePiece]);
 
-  const today = todayKey();
+  const today = useToday();
   const log = logs[today];
   const worn = useMemo(() => dayPieces(log, items), [log, items]);
   const dressed = worn.length > 0 && !changing;
@@ -115,28 +123,39 @@ function Dressing({ seed, onOpenPiece, onOpenSettings, onOpenDiary, onAdd }: Omi
   const tuck = Math.round(main * 0.055);
   const wide = width * 0.66;
 
-  const choose = (slot: Role, list: (Item | null)[]) => (index: number) => {
-    const id = list[index]?.id ?? null;
-    setPicks((current) => (current[slot] === id ? current : { ...current, [slot]: id }));
+  const choose = (slot: Role) => (index: number) => {
+    const id = groups[slot][index]?.id ?? null;
+    setPicks((current) => (current[slot].id === id && current[slot].index === index ? current : { ...current, [slot]: { id, index } }));
     setTouched(slot);
   };
-  const indexOf = (slot: Role, list: (Item | null)[]) => Math.max(0, list.findIndex((item) => (item?.id ?? null) === picks[slot]));
+  const indexOf = (slot: Role) => place(picks[slot], groups[slot]);
+
+  const change = () => {
+    const roles = worn.map((item) => roleOf(item.category));
+    const next: Picks = { ...picks, extra: NONE };
+    for (const item of [...worn].reverse()) next[roleOf(item.category)] = pickOf(item, groups[roleOf(item.category)]);
+    const whole = roles.includes('full') || (onePiece && !roles.includes('top') && !roles.includes('bottom'));
+    setPicks(next);
+    setOnePiece(whole);
+    setTouched(whole ? 'full' : 'top');
+    setChanging(true);
+  };
 
   const shuffle = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const spin = (rail: RailHandle | null, slot: Role, list: (Item | null)[], duration: number) => {
-      if (list.length < 2) return;
-      const from = indexOf(slot, list);
-      const to = Math.floor(Math.random() * (list.length - 1));
-      rail?.spinTo(to >= from ? to + 1 : to, duration);
+    const spin = (rail: RailHandle | null, slot: Role, duration: number) => {
+      const count = groups[slot].length;
+      if (count < 2) return;
+      const to = Math.floor(Math.random() * (count - 1));
+      rail?.spinTo(to >= indexOf(slot) ? to + 1 : to, duration);
     };
-    if (onePiece) spin(fullRail.current, 'full', groups.full, 900);
+    if (onePiece) spin(fullRail.current, 'full', 900);
     else {
-      spin(topRail.current, 'top', groups.top, 800);
-      spin(bottomRail.current, 'bottom', groups.bottom, 1050);
+      spin(topRail.current, 'top', 800);
+      spin(bottomRail.current, 'bottom', 1050);
     }
-    spin(shoesRail.current, 'shoes', groups.shoes, 1250);
-    spin(extraRail.current, 'extra', extras, 1400);
+    spin(shoesRail.current, 'shoes', 1250);
+    spin(extraRail.current, 'extra', 1400);
   };
 
   const wear = () => {
@@ -154,8 +173,8 @@ function Dressing({ seed, onOpenPiece, onOpenSettings, onOpenDiary, onAdd }: Omi
 
   const clear = () => {
     const previous = log;
+    change();
     setDay(today, []);
-    setChanging(true);
     showToast('Today cleared', {
       action: {
         label: 'Undo',
@@ -166,7 +185,7 @@ function Dressing({ seed, onOpenPiece, onOpenSettings, onOpenDiary, onAdd }: Omi
     });
   };
 
-  const now = new Date();
+  const now = parseKey(today);
   const week = weekOf(now);
 
   return (
@@ -189,20 +208,20 @@ function Dressing({ seed, onOpenPiece, onOpenSettings, onOpenDiary, onAdd }: Omi
       ) : (
         <Animated.View key="mixer" entering={FadeIn.duration(320).reduceMotion(ReduceMotion.System)} style={{ height: room }}>
           {onePiece ? (
-            <Rail ref={fullRail} role="full" label="Dresses" items={groups.full} startIndex={indexOf('full', groups.full)} width={width} height={main} step={wide} pieceHeight={main * 0.97} tones={tones} onChange={choose('full', groups.full)} onOpen={onOpenPiece} onAdd={onAdd} />
+            <Rail ref={fullRail} role="full" label="Dresses" items={groups.full} startIndex={indexOf('full')} width={width} height={main} step={wide} pieceHeight={main * 0.97} tones={tones} onChange={choose('full')} onOpen={onOpenPiece} onAdd={onAdd} />
           ) : (
             <>
               <View style={[styles.front, { height: topHeight }]}>
-                <Rail ref={topRail} role="top" label="Tops" items={groups.top} startIndex={indexOf('top', groups.top)} width={width} height={topHeight} step={wide} pieceHeight={topHeight} tones={tones} onChange={choose('top', groups.top)} onOpen={onOpenPiece} onAdd={onAdd} />
+                <Rail ref={topRail} role="top" label="Tops" items={groups.top} startIndex={indexOf('top')} width={width} height={topHeight} step={wide} pieceHeight={topHeight} tones={tones} onChange={choose('top')} onOpen={onOpenPiece} onAdd={onAdd} />
               </View>
               <View style={{ height: bottomHeight + tuck, marginTop: -tuck }}>
-                <Rail ref={bottomRail} role="bottom" label="Bottoms" items={groups.bottom} startIndex={indexOf('bottom', groups.bottom)} width={width} height={bottomHeight + tuck} step={wide} pieceHeight={bottomHeight + tuck} tones={tones} onChange={choose('bottom', groups.bottom)} onOpen={onOpenPiece} onAdd={onAdd} />
+                <Rail ref={bottomRail} role="bottom" label="Bottoms" items={groups.bottom} startIndex={indexOf('bottom')} width={width} height={bottomHeight + tuck} step={wide} pieceHeight={bottomHeight + tuck} tones={tones} onChange={choose('bottom')} onOpen={onOpenPiece} onAdd={onAdd} />
               </View>
             </>
           )}
           <View style={[styles.low, { height: lowHeight }]}>
-            <Rail ref={shoesRail} peek="left" role="shoes" label="Shoes" items={groups.shoes} startIndex={indexOf('shoes', groups.shoes)} width={width * 0.56} height={lowHeight} step={width * 0.36} pieceHeight={lowHeight * 0.86} tones={tones} onChange={choose('shoes', groups.shoes)} onOpen={onOpenPiece} onAdd={onAdd} />
-            <Rail ref={extraRail} peek="right" role="extra" label="Accessories" items={extras} startIndex={indexOf('extra', extras)} width={width * 0.44} height={lowHeight} step={width * 0.3} pieceHeight={lowHeight * 0.86} tones={tones} onChange={choose('extra', extras)} onOpen={onOpenPiece} onAdd={onAdd} />
+            <Rail ref={shoesRail} peek="left" role="shoes" label="Shoes" items={groups.shoes} startIndex={indexOf('shoes')} width={width * 0.56} height={lowHeight} step={width * 0.36} pieceHeight={lowHeight * 0.86} tones={tones} onChange={choose('shoes')} onOpen={onOpenPiece} onAdd={onAdd} />
+            <Rail ref={extraRail} peek="right" role="extra" label="Accessories" items={groups.extra} startIndex={indexOf('extra')} width={width * 0.44} height={lowHeight} step={width * 0.3} pieceHeight={lowHeight * 0.86} tones={tones} onChange={choose('extra')} onOpen={onOpenPiece} onAdd={onAdd} />
           </View>
         </Animated.View>
       )}
@@ -213,12 +232,12 @@ function Dressing({ seed, onOpenPiece, onOpenSettings, onOpenDiary, onAdd }: Omi
           ink={tones.ink}
           style={styles.flex}
           disabled={!dressed && outfit.length === 0}
-          onPress={dressed ? () => setChanging(true) : wear}
+          onPress={dressed ? change : wear}
         />
         {dressed
           ? <IconButton icon="undo" label="Clear today" size={54} color={tones.ink} background={tones.veil} onPress={clear} />
           : <IconButton icon="shuffle" label="Shuffle outfit" size={54} color={tones.ink} background={tones.veil} onPress={shuffle} />}
-        <IconButton icon="bookmark" label="Save as a look" size={54} color={tones.ink} background={tones.veil} onPress={keep} />
+        <IconButton icon="bookmark" label="Save as a look" size={54} color={tones.ink} background={tones.veil} disabled={!dressed && outfit.length === 0} onPress={keep} />
         {!dressed && groups.full.length > 0 && (
           <Press
             accessibilityLabel={onePiece ? 'Switch to tops and bottoms' : 'Switch to dresses'}

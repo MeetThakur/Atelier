@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef } from 'react';
 import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +28,27 @@ const SORTS: { id: SortMode; label: string }[] = [
   { id: 'random', label: 'Surprise me' },
 ];
 
+export type ClosetView = {
+  category: string | null;
+  color: ColorName | null;
+  season: Season | null;
+  favorites: boolean;
+  sort: SortMode;
+  seed: number;
+  columns: 2 | 3;
+  query: string | null;
+};
+
+export const FRESH_VIEW: ClosetView = { category: null, color: null, season: null, favorites: false, sort: 'newest', seed: 1, columns: 2, query: null };
+
+type Props = {
+  view: ClosetView;
+  onView: (change: Partial<ClosetView>) => void;
+  onOpenPiece: (item: Item, from: Rect | null) => void;
+  onSort: () => void;
+  onAdd: () => void;
+};
+
 const GAP = 2;
 
 const scatter = (id: string, seed: number) => {
@@ -36,23 +57,16 @@ const scatter = (id: string, seed: number) => {
   return hash;
 };
 
-export function ClosetScreen({ onOpenPiece, onAdd }: { onOpenPiece: (item: Item, from: Rect | null) => void; onAdd: () => void }) {
+export function ClosetScreen({ view, onView, onOpenPiece, onSort, onAdd }: Props) {
   const c = useTheme();
   const { isDark } = useThemeMode();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { items, categories, palettes, wears, loaded } = useAtelier();
 
-  const [category, setCategory] = useState<string | null>(null);
-  const [color, setColor] = useState<ColorName | null>(null);
-  const [season, setSeason] = useState<Season | null>(null);
-  const [favorites, setFavorites] = useState(false);
-  const [sort, setSort] = useState<SortMode>('newest');
-  const [seed, setSeed] = useState(1);
-  const [query, setQuery] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [columns, setColumns] = useState<2 | 3>(2);
-  const [sorting, setSorting] = useState(false);
+  const { category, color, season, favorites, sort, seed, columns } = view;
+  const query = view.query ?? '';
+  const searching = view.query !== null;
 
   const activeCategory = category && categories.includes(category) ? category : null;
 
@@ -98,11 +112,7 @@ export function ClosetScreen({ onOpenPiece, onAdd }: { onOpenPiece: (item: Item,
 
   const filtered = Boolean(activeCategory || activeColor || season || favorites || query.trim());
   const reset = () => {
-    setCategory(null);
-    setColor(null);
-    setSeason(null);
-    setFavorites(false);
-    setQuery('');
+    onView({ category: null, color: null, season: null, favorites: false, query: searching ? '' : null });
   };
 
   const tileWidth = (width - GAP * (columns - 1)) / columns;
@@ -115,9 +125,9 @@ export function ClosetScreen({ onOpenPiece, onAdd }: { onOpenPiece: (item: Item,
           <Type variant="display">Closet</Type>
           {loaded && <Type variant="small" color={c.ink2} style={styles.count}>{items.length}</Type>}
         </View>
-        <IconButton icon="search" label={searching ? 'Close search' : 'Search'} selected={searching} onPress={() => { if (searching) setQuery(''); setSearching(!searching); }} />
-        <IconButton icon={columns === 2 ? 'grid3' : 'grid2'} label={columns === 2 ? 'Show smaller pieces' : 'Show larger pieces'} onPress={() => { void Haptics.selectionAsync(); setColumns(columns === 2 ? 3 : 2); }} />
-        <IconButton icon="adjust" label="Sort and filter" selected={Boolean(season || favorites || sort !== 'newest')} background={season || favorites || sort !== 'newest' ? c.surface : undefined} onPress={() => setSorting(true)} style={styles.last} />
+        <IconButton icon="search" label={searching ? 'Close search' : 'Search'} selected={searching} onPress={() => onView({ query: searching ? null : '' })} />
+        <IconButton icon={columns === 2 ? 'grid3' : 'grid2'} label={columns === 2 ? 'Show smaller pieces' : 'Show larger pieces'} onPress={() => { void Haptics.selectionAsync(); onView({ columns: columns === 2 ? 3 : 2 }); }} />
+        <IconButton icon="adjust" label="Sort and filter" selected={Boolean(season || favorites || sort !== 'newest')} background={season || favorites || sort !== 'newest' ? c.surface : undefined} onPress={onSort} style={styles.last} />
       </View>
 
       {searching && (
@@ -126,7 +136,7 @@ export function ClosetScreen({ onOpenPiece, onAdd }: { onOpenPiece: (item: Item,
           <TextInput
             autoFocus
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(text) => onView({ query: text })}
             placeholder="Try “blue shirt” or “winter”"
             placeholderTextColor={c.ink2}
             selectionColor={c.ink}
@@ -144,7 +154,7 @@ export function ClosetScreen({ onOpenPiece, onAdd }: { onOpenPiece: (item: Item,
           const count = name ? items.filter((item) => item.category === name).length : items.length;
           if (name && count === 0 && !selected) return null;
           return (
-            <Press key={name ?? 'all'} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={`${name ?? 'Everything'}, ${plural(count, 'piece')}`} onPress={() => { void Haptics.selectionAsync(); setCategory(name); }} style={styles.tab}>
+            <Press key={name ?? 'all'} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={`${name ?? 'Everything'}, ${plural(count, 'piece')}`} onPress={() => { void Haptics.selectionAsync(); onView({ category: name }); }} style={styles.tab}>
               <Type variant="heading" color={selected ? c.ink : c.ink3}>{name ?? 'All'}</Type>
             </Press>
           );
@@ -161,7 +171,7 @@ export function ClosetScreen({ onOpenPiece, onAdd }: { onOpenPiece: (item: Item,
                   accessibilityRole="radio"
                   accessibilityLabel={`${entry.name}, ${plural(entry.count, 'piece')}`}
                   accessibilityState={{ checked: selected }}
-                  onPress={() => { void Haptics.selectionAsync(); setColor(selected ? null : entry.name); }}
+                  onPress={() => { void Haptics.selectionAsync(); onView({ color: selected ? null : entry.name }); }}
                   hitSlop={{ top: 10, bottom: 10 }}
                   depth={0.9}
                   style={[styles.band, { backgroundColor: entry.hex, height: 30, opacity: activeColor && !selected ? 0.28 : 1, borderColor: c.line }]}
@@ -216,32 +226,35 @@ export function ClosetScreen({ onOpenPiece, onAdd }: { onOpenPiece: (item: Item,
       />
 
       <StatusVeil />
-
-      {sorting && (
-        <Sheet title="Sort and filter" onClose={() => setSorting(false)}>
-          <Field label="Sort by">
-            <View style={styles.wrap}>
-              {SORTS.map((option) => (
-                <Chip key={option.id} label={option.label} selected={sort === option.id} onPress={() => { void Haptics.selectionAsync(); if (option.id === 'random') setSeed((n) => n + 1); setSort(option.id); }} />
-              ))}
-            </View>
-          </Field>
-          <Field label="Season">
-            <View style={styles.wrap}>
-              <Chip label="Any" selected={season === null} onPress={() => setSeason(null)} />
-              {seasons.map((option) => (
-                <Chip key={option} label={formatSeason(option)} selected={season === option} onPress={() => { void Haptics.selectionAsync(); setSeason(option); }} />
-              ))}
-            </View>
-          </Field>
-          <Field label="Show">
-            <View style={styles.wrap}>
-              <Chip role="checkbox" label="Favourites only" selected={favorites} onPress={() => { void Haptics.selectionAsync(); setFavorites(!favorites); }} />
-            </View>
-          </Field>
-        </Sheet>
-      )}
     </View>
+  );
+}
+
+export function ClosetFilters({ view, onView, onClose }: Pick<Props, 'view' | 'onView'> & { onClose: () => void }) {
+  const { season, favorites, sort, seed } = view;
+  return (
+    <Sheet title="Sort and filter" onClose={onClose}>
+      <Field label="Sort by">
+        <View style={styles.wrap}>
+          {SORTS.map((option) => (
+            <Chip key={option.id} label={option.label} selected={sort === option.id} onPress={() => { void Haptics.selectionAsync(); onView({ sort: option.id, seed: option.id === 'random' ? seed + 1 : seed }); }} />
+          ))}
+        </View>
+      </Field>
+      <Field label="Season">
+        <View style={styles.wrap}>
+          <Chip label="Any" selected={season === null} onPress={() => onView({ season: null })} />
+          {seasons.map((option) => (
+            <Chip key={option} label={formatSeason(option)} selected={season === option} onPress={() => { void Haptics.selectionAsync(); onView({ season: option }); }} />
+          ))}
+        </View>
+      </Field>
+      <Field label="Show">
+        <View style={styles.wrap}>
+          <Chip role="checkbox" label="Favourites only" selected={favorites} onPress={() => { void Haptics.selectionAsync(); onView({ favorites: !favorites }); }} />
+        </View>
+      </Field>
+    </Sheet>
   );
 }
 

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { daysSince, dayAndMonth, monthCells, monthName, parseKey, todayKey, weekday } from '../lib/dates';
+import { daysSince, dayAndMonth, monthCells, monthName, parseKey, weekday } from '../lib/dates';
 import { itemDisplayName, plural } from '../lib/format';
 import { arrange, leadColor } from '../lib/outfits';
 import { tonesFrom } from '../lib/tones';
@@ -17,6 +17,7 @@ import { LookFlat } from '../ui/LookFlat';
 import { Press } from '../ui/Press';
 import { StatusVeil } from '../ui/StatusVeil';
 import { Type } from '../ui/Type';
+import { useToday } from '../ui/useToday';
 import { dayColors, dayPieces } from './dayColors';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -30,9 +31,11 @@ export function DiaryScreen({ onOpenPiece, onLog, onAdd }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { items, logs, palettes, wears } = useAtelier();
-  const today = todayKey();
-  const [month, setMonth] = useState(() => { const now = new Date(); return { y: now.getFullYear(), m: now.getMonth() }; });
-  const [selected, setSelected] = useState(today);
+  const today = useToday();
+  const [viewed, setMonth] = useState<{ y: number; m: number } | null>(null);
+  const [picked, setSelected] = useState<string | null>(null);
+  const month = useMemo(() => viewed ?? { y: parseKey(today).getFullYear(), m: parseKey(today).getMonth() }, [viewed, today]);
+  const selected = picked ?? today;
 
   const cells = useMemo(() => monthCells(month.y, month.m), [month]);
   const cell = (width - space.gutter * 2 - GAP * 6) / 7;
@@ -90,7 +93,7 @@ export function DiaryScreen({ onOpenPiece, onLog, onAdd }: Props) {
               disabled={later}
               accessibilityLabel={`${dayAndMonth(parseKey(key))}${colors.length ? `, ${plural(colors.length, 'piece')} worn` : ', nothing logged'}`}
               accessibilityState={{ selected: isSelected }}
-              onPress={() => { void Haptics.selectionAsync(); setSelected(key); }}
+              onPress={() => { void Haptics.selectionAsync(); setSelected(key === today ? null : key); }}
               depth={0.92}
               style={{ width: cell }}
             >

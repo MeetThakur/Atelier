@@ -1,10 +1,12 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import Cutout from '../../modules/cutout';
+import { closetFolder } from './paths';
 
 const MAX_SIDE = 1200;
 
-export type Prepared = { uri: string; cutout: boolean };
+export type Lift = { uri: string } | { missing: 'garment' | 'model' };
+export type Prepared = { uri: string; cutout: boolean; waiting: boolean };
 
 export function warmUpCutout(): void {
   void Cutout?.prepare().catch(() => {});
@@ -21,22 +23,23 @@ async function fit(uri: string): Promise<string> {
   return (await rendered.saveAsync({ format: SaveFormat.PNG })).uri;
 }
 
-export async function liftGarment(uri: string): Promise<string | null> {
-  if (!Cutout) return null;
+export async function liftGarment(uri: string): Promise<Lift> {
+  if (!Cutout) return { missing: 'garment' };
   try {
-    return (await Cutout.lift(uri, MAX_SIDE)).uri;
-  } catch {
-    return null;
+    return { uri: (await Cutout.lift(uri, MAX_SIDE)).uri };
+  } catch (error) {
+    return { missing: (error as { code?: string }).code === 'ERR_MODEL' ? 'model' : 'garment' };
   }
 }
 
-export async function preparePhoto(uri: string): Promise<Prepared> {
-  const lifted = await liftGarment(uri);
-  return lifted ? { uri: lifted, cutout: true } : { uri: await fit(uri), cutout: false };
+export async function preparePhoto(uri: string, lift: boolean): Promise<Prepared> {
+  const result: Lift = lift ? await liftGarment(uri) : { missing: 'model' };
+  if ('uri' in result) return { uri: result.uri, cutout: true, waiting: false };
+  return { uri: await fit(uri), cutout: false, waiting: result.missing === 'model' };
 }
 
 export async function storeImage(preparedUri: string, id: string): Promise<string> {
-  const closetDir = new Directory(Paths.document, 'closet');
+  const closetDir = closetFolder();
   if (!closetDir.exists) closetDir.create({ idempotent: true });
   const dest = new File(closetDir, `${id}.png`);
   if (dest.exists) dest.delete();

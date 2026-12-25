@@ -7,7 +7,6 @@ import { space, useTheme } from '../theme';
 import type { AppTab } from '../types';
 import { IconButton } from './Button';
 import { Press } from './Press';
-import { useSheetOpen } from './sheetStore';
 import { Type } from './Type';
 
 const TABS: { id: AppTab; label: string }[] = [
@@ -25,22 +24,15 @@ export function TabBar({ active, onChange, onAdd }: { active: AppTab; onChange: 
   const cell = Math.max(0, (width - 10) / TABS.length);
   const index = TABS.findIndex((tab) => tab.id === active);
   const position = useSharedValue(index);
-  const covered = useSheetOpen();
-  const away = useSharedValue(0);
-
-  useEffect(() => {
-    away.set(withTiming(covered ? 1 : 0, { duration: reduced ? 0 : 220, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
-  }, [covered, away, reduced]);
 
   useEffect(() => {
     position.set(withTiming(index, { duration: reduced ? 0 : 300, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
   }, [index, position, reduced]);
 
   const marker = useAnimatedStyle(() => ({ transform: [{ translateX: position.get() * cell }] }), [cell]);
-  const slide = useAnimatedStyle(() => ({ opacity: 1 - away.get(), transform: [{ translateY: away.get() * 120 }] }));
 
   return (
-    <Animated.View pointerEvents={covered ? 'none' : 'box-none'} style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }, slide]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
       <View accessibilityRole="tablist" onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} style={[styles.bar, styles.float, { backgroundColor: c.bar }]}>
         {width > 0 && <Animated.View style={[styles.marker, { width: cell, backgroundColor: c.barActive }, marker]} />}
         {TABS.map((tab) => {
@@ -64,7 +56,7 @@ export function TabBar({ active, onChange, onAdd }: { active: AppTab; onChange: 
         })}
       </View>
       <IconButton icon="plus" label="Add pieces" size={60} color={c.barActive} background={c.bar} onPress={onAdd} style={styles.float} />
-    </Animated.View>
+    </View>
   );
 }
 

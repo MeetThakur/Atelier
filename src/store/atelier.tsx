@@ -12,6 +12,7 @@ import type { DailyLogEntry, Item, LookPiece, PieceDraft, SavedOutfit, Wardrobe 
 type Logs = Record<string, DailyLogEntry>;
 type Data = { wardrobe: Wardrobe; looks: SavedOutfit[]; logs: Logs };
 type Part = keyof Data;
+export type LiftResult = 'done' | 'garment' | 'model';
 
 const EMPTY: Data = { wardrobe: { items: [], categories: [...DEFAULT_CATEGORIES] }, looks: [], logs: {} };
 
@@ -151,18 +152,20 @@ function useAtelierState() {
     for (const uri of uris) if (uri && !used.has(uri)) deleteStoredImage(uri);
   }, []);
 
-  const liftItem = useCallback(async (item: Item): Promise<boolean> => {
+  const liftItem = useCallback(async (item: Item): Promise<LiftResult> => {
     const lifted = await liftGarment(item.image);
-    if (!lifted) return false;
-    const image = await storeImage(lifted, `${item.id}-c${Date.now()}`).catch(() => null);
-    if (!image) return false;
+    if ('missing' in lifted) return lifted.missing;
+    const image = await storeImage(lifted.uri, `${item.id}-c${Date.now()}`).catch(() => null);
+    if (!image) return 'garment';
     const unchanged = latest.current.wardrobe.items.some((other) => other.id === item.id && other.image === item.image);
     if (!unchanged) {
       deleteStoredImage(image);
-      return false;
+      return 'garment';
     }
-    return commitItems((current) => current.map((other) => (other.id === item.id ? { ...other, image, original: other.original ?? item.image } : other)));
-  }, [commitItems]);
+    await commitItems((current) => current.map((other) => (other.id === item.id ? { ...other, image, original: other.original ?? item.image } : other)));
+    discardPhotos([item.image]);
+    return 'done';
+  }, [commitItems, discardPhotos]);
 
   const addCategory = useCallback((name: string) => {
     const current = latest.current.wardrobe;

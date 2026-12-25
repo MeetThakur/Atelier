@@ -7,7 +7,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { space, useTheme } from '../theme';
 import { IconButton } from './Button';
 import { Type } from './Type';
-import { useMarkSheetOpen } from './sheetStore';
 import { useBack } from './useBack';
 
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
@@ -42,7 +41,6 @@ export function Sheet({ title, onClose, children, footer }: Props) {
   }, [closing, offset, onClose, reduced]);
 
   useBack(() => close());
-  useMarkSheetOpen();
 
   const pan = Gesture.Pan()
     .onUpdate(({ translationY }) => drag.set(Math.max(0, translationY)))

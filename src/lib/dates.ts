@@ -7,6 +7,10 @@ export function dateKey(date: Date): string {
 
 export const todayKey = () => dateKey(new Date());
 
+export function untilMidnight(now = new Date()): number {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
+}
+
 export function parseKey(key: string): Date {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(y, m - 1, d);

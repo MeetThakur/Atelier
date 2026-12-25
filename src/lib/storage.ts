@@ -1,7 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { STORAGE_KEY, WARDROBE_STORAGE_KEY, DEFAULT_CATEGORIES, OUTFITS_STORAGE_KEY, DAILY_LOGS_STORAGE_KEY, PALETTES_STORAGE_KEY } from '../constants';
 import type { PiecePalette } from './palette';
+import { closetFolder, rebase } from './paths';
 import type { Item, SavedOutfit, DailyLogEntry, Wardrobe, WardrobeBackup } from '../types';
+
+const localItems = (items: Item[]): Item[] => {
+  const folder = closetFolder().uri;
+  return items.map((item) => ({ ...item, image: rebase(item.image, folder), ...(item.original ? { original: rebase(item.original, folder) } : {}) }));
+};
+
+const localLooks = (looks: SavedOutfit[]): SavedOutfit[] => {
+  const folder = closetFolder().uri;
+  return looks.map((look) => ({ ...look, pieces: look.pieces.map((piece) => ({ ...piece, image: rebase(piece.image, folder) })) }));
+};
 
 function normalizeWardrobe(items: Item[], storedCategories: readonly string[] = DEFAULT_CATEGORIES): Wardrobe {
   const names = new Map<string, string>();
@@ -14,7 +25,7 @@ function normalizeWardrobe(items: Item[], storedCategories: readonly string[] = 
   const categories = names.size > 0 ? [...names.values()] : [...DEFAULT_CATEGORIES];
   return {
     categories,
-    items: items.map((item) => ({
+    items: localItems(items).map((item) => ({
       ...item,
       category: names.get(typeof item.category === 'string' ? item.category.trim().toLowerCase() : '') ?? categories[0],
     })),
@@ -37,7 +48,7 @@ export function saveWardrobe(wardrobe: Wardrobe): Promise<void> {
 
 export async function loadOutfits(): Promise<SavedOutfit[]> {
   const raw = await AsyncStorage.getItem(OUTFITS_STORAGE_KEY);
-  return raw ? (JSON.parse(raw) as SavedOutfit[]) : [];
+  return raw ? localLooks(JSON.parse(raw) as SavedOutfit[]) : [];
 }
 
 export function saveOutfits(outfits: SavedOutfit[]): Promise<void> {
@@ -56,7 +67,9 @@ export function saveDailyLogs(logs: Record<string, DailyLogEntry>): Promise<void
 export async function loadPalettes(): Promise<Record<string, PiecePalette>> {
   try {
     const raw = await AsyncStorage.getItem(PALETTES_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, PiecePalette>) : {};
+    if (!raw) return {};
+    const folder = closetFolder().uri;
+    return Object.fromEntries(Object.entries(JSON.parse(raw) as Record<string, PiecePalette>).map(([uri, palette]) => [rebase(uri, folder), palette]));
   } catch {
     return {};
   }
@@ -106,7 +119,7 @@ export function parseBackup(raw: string): Snapshot {
   }
   return {
     ...normalizeWardrobe(parsed.items as Item[], Array.isArray(parsed.categories) ? parsed.categories : undefined),
-    outfits: outfits as SavedOutfit[],
+    outfits: localLooks(outfits as SavedOutfit[]),
     dailyLogs: dailyLogs as Record<string, DailyLogEntry>,
   };
 }

@@ -41,9 +41,11 @@ export function AddPieces({ photos, onClose, onDone }: Props) {
   useEffect(() => {
     mounted.current = true;
     void (async () => {
+      let lift = true;
       for (let i = 0; i < photos.length; i++) {
         if (!mounted.current) return;
-        const prepared = await preparePhoto(photos[i]).catch(() => ({ uri: photos[i], cutout: false }));
+        const prepared = await preparePhoto(photos[i], lift).catch((): Prepared => ({ uri: photos[i], cutout: false, waiting: false }));
+        if (prepared.waiting) lift = false;
         const palette = await readPalette(prepared.uri);
         if (!mounted.current) return;
         setReady((current) => ({ ...current, [i]: { ...prepared, main: palette?.main ?? null } }));
@@ -68,6 +70,8 @@ export function AddPieces({ photos, onClose, onDone }: Props) {
   const tones = tonesFrom(current?.main, isDark);
   const last = index === photos.length - 1;
 
+  const waiting = new Set(Object.values(ready).filter((photo) => photo.waiting).map((photo) => photo.uri));
+
   const save = async (all: Record<number, PieceDraft>) => {
     setSaving(true);
     try {
@@ -76,10 +80,20 @@ export function AddPieces({ photos, onClose, onDone }: Props) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(list.length === 1 ? `${list[0].name} added` : `${plural(list.length, 'piece')} added`);
       onDone(list.length);
+      if (list.some((draft) => waiting.has(draft.photoUri))) {
+        showAlert('Backgrounds are still there', 'The tool that removes them hasn’t finished downloading. When you’re online, open Settings and tap Clean up photos.');
+      }
     } catch {
       setSaving(false);
       showAlert('Couldn’t save', 'Your phone may be low on storage. Free up some space and try again.');
     }
+  };
+
+  const advance = () => {
+    setName('');
+    setSeason('All-Season');
+    setDetails(false);
+    setIndex(index + 1);
   };
 
   const file = (category: string) => {
@@ -90,16 +104,11 @@ export function AddPieces({ photos, onClose, onDone }: Props) {
     const next = { ...drafts, [index]: { photoUri: current.uri, category, season, name: name.trim() || auto } };
     setDrafts(next);
     if (last) return void save(next);
-    setName('');
-    setDetails(false);
-    setIndex(index + 1);
+    advance();
   };
 
   const skip = () => {
-    if (!last) {
-      setName('');
-      return setIndex(index + 1);
-    }
+    if (!last) return advance();
     if (Object.keys(drafts).length > 0) void save(drafts);
     else onClose();
   };
@@ -111,7 +120,7 @@ export function AddPieces({ photos, onClose, onDone }: Props) {
         <View style={[styles.bar, { paddingTop: insets.top + 6 }]}>
           <IconButton icon="close" label="Close" color={tones.ink} disabled={saving} onPress={leave} style={styles.close} />
           {photos.length > 1 && <Type variant="label" color={tones.ink2}>{index + 1} of {photos.length}</Type>}
-          <Button label="Skip" tone="veil" ink={tones.ink} onPress={skip} style={[styles.skip, photos.length === 1 && styles.hidden]} disabled={photos.length === 1 || saving} />
+          {photos.length > 1 && <Button label="Skip" tone="veil" ink={tones.ink} onPress={skip} style={styles.skip} disabled={saving} />}
         </View>
 
         <View style={styles.view}>
@@ -170,7 +179,6 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.gutter },
   close: { marginLeft: -12 },
   skip: { minHeight: 40, paddingHorizontal: 18 },
-  hidden: { opacity: 0 },
   view: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center' },
   wait: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 20 },

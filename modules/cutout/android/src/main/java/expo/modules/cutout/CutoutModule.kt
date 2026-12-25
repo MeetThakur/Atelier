@@ -5,9 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.SystemClock
 import androidx.exifinterface.media.ExifInterface
+import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
@@ -16,9 +19,14 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -26,9 +34,12 @@ import kotlin.math.max
 import kotlin.math.min
 
 class NoSubjectException : CodedException("ERR_NO_SUBJECT", "No clear subject was found in the photo.", null)
+class ModelMissingException : CodedException("ERR_MODEL", "The cut-out model has not been downloaded yet.", null)
 class UnreadableImageException : CodedException("ERR_UNREADABLE", "The photo could not be read.", null)
 
 class WriteFailedException : CodedException("ERR_WRITE", "The cut-out could not be saved.", null)
+
+private const val INSTALL_TIMEOUT = 30_000L
 
 class CutoutModule : Module() {
   private val context: Context
@@ -38,17 +49,20 @@ class CutoutModule : Module() {
     SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
   }
 
+  private val installing = Mutex()
+
+  private var installed = false
+  private var failedAt = -1L
+
   override fun definition() = ModuleDefinition {
     Name("Cutout")
 
     AsyncFunction("prepare") Coroutine { ->
-      val client = ModuleInstall.getClient(context)
-      if (client.areModulesAvailable(segmenter).await().areModulesAvailable()) return@Coroutine true
-      client.installModules(ModuleInstallRequest.newBuilder().addApi(segmenter).build()).await()
-      return@Coroutine client.areModulesAvailable(segmenter).await().areModulesAvailable()
+      return@Coroutine modelReady()
     }
 
     AsyncFunction("lift") Coroutine { uri: String, maxSize: Int ->
+      if (!modelReady()) throw ModelMissingException()
       return@Coroutine withContext(Dispatchers.Default) {
         val source = load(Uri.parse(uri), maxSize) ?: throw UnreadableImageException()
         val foreground = segmenter.process(InputImage.fromBitmap(source, 0)).await().foregroundBitmap
@@ -62,6 +76,48 @@ class CutoutModule : Module() {
         }
         mapOf("uri" to Uri.fromFile(out).toString(), "width" to trimmed.width, "height" to trimmed.height)
       }
+    }
+  }
+
+  private suspend fun modelReady(): Boolean {
+    val asked = SystemClock.elapsedRealtime()
+    return installing.withLock {
+      when {
+        installed -> true
+        asked <= failedAt -> false
+        else -> requestModel().also { ready ->
+          installed = ready
+          if (!ready) failedAt = SystemClock.elapsedRealtime()
+        }
+      }
+    }
+  }
+
+  private suspend fun requestModel(): Boolean =
+    try {
+      val client = ModuleInstall.getClient(context)
+      client.areModulesAvailable(segmenter).await().areModulesAvailable() || install()
+    } catch (error: CancellationException) {
+      throw error
+    } catch (error: Exception) {
+      false
+    }
+
+  private suspend fun install(): Boolean {
+    val client = ModuleInstall.getClient(context)
+    val finished = CompletableDeferred<Boolean>()
+    val listener = InstallStatusListener { update ->
+      when (update.installState) {
+        InstallState.STATE_COMPLETED -> finished.complete(true)
+        InstallState.STATE_FAILED, InstallState.STATE_CANCELED -> finished.complete(false)
+      }
+    }
+    try {
+      val request = ModuleInstallRequest.newBuilder().addApi(segmenter).setListener(listener).build()
+      if (client.installModules(request).await().areModulesAlreadyInstalled()) return true
+      return withTimeoutOrNull(INSTALL_TIMEOUT) { finished.await() } ?: false
+    } finally {
+      client.unregisterListener(listener)
     }
   }
 

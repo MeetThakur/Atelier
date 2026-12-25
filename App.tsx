@@ -14,7 +14,7 @@ import { LogDay } from './src/overlays/LogDay';
 import { LookDetail } from './src/overlays/LookDetail';
 import { PieceDetail, type Rect } from './src/overlays/PieceDetail';
 import { Settings } from './src/overlays/Settings';
-import { ClosetScreen } from './src/screens/ClosetScreen';
+import { ClosetFilters, ClosetScreen, FRESH_VIEW, type ClosetView } from './src/screens/ClosetScreen';
 import { DiaryScreen } from './src/screens/DiaryScreen';
 import { LooksScreen } from './src/screens/LooksScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
@@ -23,9 +23,10 @@ import { fontAssets, ThemeProvider, useTheme, useThemeMode } from './src/theme';
 import type { AppTab, Item, SavedOutfit } from './src/types';
 import { AlertHost, showAlert } from './src/ui/AlertHost';
 import { Button } from './src/ui/Button';
+import { covered } from './src/ui/covered';
 import { Sheet, useSheetClose } from './src/ui/Sheet';
 import { TabBar } from './src/ui/TabBar';
-import { showToast, ToastHost } from './src/ui/Toast';
+import { dismissToast, showToast, ToastHost } from './src/ui/Toast';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -44,6 +45,8 @@ function Shell() {
   const [settings, setSettings] = useState(false);
   const [logging, setLogging] = useState<string | null>(null);
   const [seed, setSeed] = useState<{ item: Item; token: number } | null>(null);
+  const [closet, setCloset] = useState<ClosetView>(FRESH_VIEW);
+  const [sorting, setSorting] = useState(false);
 
   useEffect(() => {
     warmUpCutout();
@@ -51,6 +54,7 @@ function Shell() {
 
   const go = useCallback((next: AppTab) => {
     setSeed(null);
+    setCloset((current) => ({ ...current, query: null }));
     setTab(next);
   }, []);
 
@@ -79,6 +83,7 @@ function Shell() {
     }
   }, []);
 
+  const viewCloset = useCallback((change: Partial<ClosetView>) => setCloset((current) => ({ ...current, ...change })), []);
   const showPiece = useCallback((item: Item, from: Rect | null = null) => setPiece({ id: item.id, from }), []);
   const add = useCallback(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -89,6 +94,7 @@ function Shell() {
     const index = items.findIndex((candidate) => candidate.id === item.id);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setPiece(null);
+    dismissToast();
     takeOut(item.id);
     showToast('Removed from your closet', {
       action: { label: 'Undo', onPress: () => putBack(item, index) },
@@ -96,18 +102,22 @@ function Shell() {
     });
   };
 
+  const overlaid = Boolean(openLook || openPiece || logging || board || photos || settings || choosing || sorting);
+
   return (
     <View style={[styles.flex, { backgroundColor: c.bg }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <Animated.View key={tab} entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)} style={styles.flex}>
-        {tab === 'today' && <TodayScreen seed={seed} onOpenPiece={showPiece} onOpenSettings={() => setSettings(true)} onOpenDiary={() => go('diary')} onAdd={add} onPhotos={collect} />}
-        {tab === 'closet' && <ClosetScreen onOpenPiece={showPiece} onAdd={add} />}
-        {tab === 'looks' && <LooksScreen onOpen={(look) => setLookId(look.id)} onCreate={() => setBoard({ look: null })} onAdd={add} />}
-        {tab === 'diary' && <DiaryScreen onOpenPiece={showPiece} onLog={setLogging} onAdd={add} />}
-      </Animated.View>
-      <TabBar active={tab} onChange={go} onAdd={add} />
+      <View style={styles.flex} {...covered(overlaid)}>
+        <Animated.View key={tab} entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)} style={styles.flex}>
+          {tab === 'today' && <TodayScreen seed={seed} onOpenPiece={showPiece} onOpenSettings={() => setSettings(true)} onOpenDiary={() => go('diary')} onAdd={add} onPhotos={collect} />}
+          {tab === 'closet' && <ClosetScreen view={closet} onView={viewCloset} onOpenPiece={showPiece} onSort={() => setSorting(true)} onAdd={add} />}
+          {tab === 'looks' && <LooksScreen onOpen={(look) => setLookId(look.id)} onCreate={() => setBoard({ look: null })} onAdd={add} />}
+          {tab === 'diary' && <DiaryScreen onOpenPiece={showPiece} onLog={setLogging} onAdd={add} />}
+        </Animated.View>
+        <TabBar active={tab} onChange={go} onAdd={add} />
+      </View>
 
-      {openLook && <LookDetail key={openLook.id} look={openLook} onClose={() => setLookId(null)} onEdit={() => setBoard({ look: openLook })} onOpenPiece={showPiece} />}
+      {openLook && <LookDetail key={openLook.id} look={openLook} hidden={Boolean(openPiece || board)} onClose={() => setLookId(null)} onEdit={() => setBoard({ look: openLook })} onOpenPiece={showPiece} />}
       {openPiece && (
         <PieceDetail
           key={openPiece.id}
@@ -122,7 +132,8 @@ function Shell() {
       )}
       {logging && <LogDay day={logging} onClose={() => setLogging(null)} />}
       {board && <Board look={board.look} onClose={() => setBoard(null)} onSaved={(look) => { setBoard(null); setLookId(look.id); }} />}
-      {photos && <AddPieces photos={photos} onClose={() => setPhotos(null)} onDone={() => { setPhotos(null); go('closet'); }} />}
+      {photos && <AddPieces photos={photos} onClose={() => setPhotos(null)} onDone={() => { setPhotos(null); setCloset({ ...FRESH_VIEW, columns: closet.columns }); go('closet'); }} />}
+      {sorting && <ClosetFilters view={closet} onView={viewCloset} onClose={() => setSorting(false)} />}
       {settings && <Settings onClose={() => setSettings(false)} />}
       {choosing && (
         <Sheet title="Add pieces" onClose={() => setChoosing(false)}>
